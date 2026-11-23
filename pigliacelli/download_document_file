@@ -1,8 +1,9 @@
 /**
- * Blank ScriptCase: scarica documenti.file dal server (readfile).
+ * Blank ScriptCase: download_document_file → onExecute
+ * Scarica / apre documenti.file dal server (readfile).
  *
  * Parametro: documentoId (globale SC o GET/REQUEST)
- * Accesso: utente loggato ScriptCase; visibilità documenti gestita da grid/form/menu.
+ * Usata da grid Documenti ops e da btn_apri N2 subvettore.
  */
 $documentoId = 0;
 if ((int)[documentoId] > 0) {
@@ -23,7 +24,7 @@ sc_lookup(rsDoc, "
     FROM documenti
     WHERE id = $documentoId
     LIMIT 1
-");
+", 'pigliacelli');
 
 if (empty({rsDoc})) {
     die('Documento non trovato.');
@@ -37,7 +38,7 @@ if ($fileName === '') {
 
 $baseName = basename($fileName);
 
-sc_lookup(rsPath, "SELECT set_value FROM sec_settings WHERE set_name = 'templates_path'");
+sc_lookup(rsPath, "SELECT set_value FROM sec_settings WHERE set_name = 'templates_path'", 'pigliacelli');
 $templatesPath = isset({rsPath[0][0]}) ? rtrim(trim((string){rsPath[0][0]}), '/\\') : '';
 
 $docApps = array('grid_documenti', 'form_documenti', 'documenti', 'templates');

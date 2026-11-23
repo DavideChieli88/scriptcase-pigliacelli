@@ -1046,3 +1046,11 @@ ALTER TABLE `documenti`
 
 -- I record esistenti restano modalita='upload' grazie al DEFAULT.
 -- Nessun UPDATE di backfill necessario.
+
+
+INSERT INTO `stato_documenti` (`id`, `nome`) VALUES
+  (4, 'Da visionare'),
+  (5, 'Da firmare'),
+  (6, 'Visionato'),
+  (7, 'Firmato')
+ON DUPLICATE KEY UPDATE `nome` = VALUES(`nome`); 

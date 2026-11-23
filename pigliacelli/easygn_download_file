@@ -11,16 +11,46 @@
 $documentoId = 0;
 $contrattoId = 0;
 
-if (isset($_GET['documentoId']) && (int)$_GET['documentoId'] > 0) {
-    $documentoId = (int)$_GET['documentoId'];
-} elseif (isset($_GET['contrattoId']) && (int)$_GET['contrattoId'] > 0) {
-    $contrattoId = (int)$_GET['contrattoId'];
-} elseif ((int)[contrattoId] > 0) {
-    $contrattoId = (int)[contrattoId];
-} elseif (isset($_REQUEST['documentoId']) && (int)$_REQUEST['documentoId'] > 0) {
-    $documentoId = (int)$_REQUEST['documentoId'];
-} elseif (isset([documentoId]) && (int)[documentoId] > 0) {
-    $documentoId = (int)[documentoId];
+// Risoluzione ID (evita sticky SC tra documenti/contratti):
+// 1) query/request espliciti (GET/REQUEST) — vincono sempre
+// 2) globali SC solo se ne e' valorizzato UNO dei due
+// 3) entrambi i globali valorizzati → preferisci quello passato via sc_redir
+//    (di solito finisce anche in REQUEST); se resta ambiguo: documentoId
+$docGet = (isset($_GET['documentoId']) && (int)$_GET['documentoId'] > 0) ? (int)$_GET['documentoId'] : 0;
+$ctrGet = (isset($_GET['contrattoId']) && (int)$_GET['contrattoId'] > 0) ? (int)$_GET['contrattoId'] : 0;
+$docReq = (isset($_REQUEST['documentoId']) && (int)$_REQUEST['documentoId'] > 0) ? (int)$_REQUEST['documentoId'] : 0;
+$ctrReq = (isset($_REQUEST['contrattoId']) && (int)$_REQUEST['contrattoId'] > 0) ? (int)$_REQUEST['contrattoId'] : 0;
+$docGlo = (isset([documentoId]) && (int)[documentoId] > 0) ? (int)[documentoId] : 0;
+$ctrGlo = (isset([contrattoId]) && (int)[contrattoId] > 0) ? (int)[contrattoId] : 0;
+
+if ($docGet > 0) {
+    $documentoId = $docGet;
+} elseif ($ctrGet > 0) {
+    $contrattoId = $ctrGet;
+} elseif ($docReq > 0 && $ctrReq <= 0) {
+    $documentoId = $docReq;
+} elseif ($ctrReq > 0 && $docReq <= 0) {
+    $contrattoId = $ctrReq;
+} elseif ($docReq > 0 && $ctrReq > 0) {
+    // Entrambi in request: disambigua dal referer (grid contratti vs documenti).
+    $ref = isset($_SERVER['HTTP_REFERER']) ? strtolower((string)$_SERVER['HTTP_REFERER']) : '';
+    if (strpos($ref, 'contratt') !== false && strpos($ref, 'document') === false) {
+        $contrattoId = $ctrReq;
+    } else {
+        $documentoId = $docReq;
+    }
+} elseif ($docGlo > 0 && $ctrGlo <= 0) {
+    $documentoId = $docGlo;
+} elseif ($ctrGlo > 0 && $docGlo <= 0) {
+    $contrattoId = $ctrGlo;
+} elseif ($docGlo > 0 && $ctrGlo > 0) {
+    // Sticky su entrambi (Link "No value" non azzera sempre l'altro globale).
+    $ref = isset($_SERVER['HTTP_REFERER']) ? strtolower((string)$_SERVER['HTTP_REFERER']) : '';
+    if (strpos($ref, 'contratt') !== false) {
+        $contrattoId = $ctrGlo;
+    } else {
+        $documentoId = $docGlo;
+    }
 }
 
 if ($documentoId <= 0 && $contrattoId <= 0) {

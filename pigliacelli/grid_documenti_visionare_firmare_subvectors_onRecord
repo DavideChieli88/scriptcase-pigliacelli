@@ -1,0 +1,42 @@
+/**
+ * grid_documenti_visionare_firmare_subvectors → onRecord
+ *
+ * Action Bar:
+ *   btn_apri       — solo visione + PDF
+ *   btn_anteprima  — solo firma + PDF + NON ancora firmato
+ *   btn_firma      — solo firma + PDF + NON ancora firmato
+ *   btn_firmato    — solo firma + già firmato_il (nasconde anteprima/firma)
+ *
+ * Macro SC: niente spazi dentro le graffe ({modalita} ok).
+ */
+
+$mod = strtolower(trim((string){modalita}));
+$file = trim((string){file});
+$firmatoIl = trim((string){firmato_il});
+
+$hasFile = ($file !== '');
+$firmato = (
+    $firmatoIl !== ''
+    && strcasecmp($firmatoIl, 'null') !== 0
+    && strpos($firmatoIl, '0000-00-00') !== 0
+);
+
+// Default: tutto off
+sc_actionbar_hide('btn_apri');
+sc_actionbar_hide('btn_anteprima');
+sc_actionbar_hide('btn_firma');
+sc_actionbar_hide('btn_firmato');
+
+if ($mod === 'visione' && $hasFile) {
+    sc_actionbar_show('btn_apri');
+}
+
+if ($mod === 'firma' && $hasFile && !$firmato) {
+    sc_actionbar_show('btn_anteprima');
+    sc_actionbar_show('btn_firma');
+}
+
+if ($mod === 'firma' && $firmato) {
+    // già firmato: niente anteprima / firma EasyGN
+    sc_actionbar_show('btn_firmato');
+}

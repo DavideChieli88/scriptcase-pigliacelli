@@ -1,11 +1,13 @@
 /**
  * Scriptcase blank: easygn_start_wf_docs
  *
- * Avvia EasyGN su un documento verde (tipi_documento.is_readonly=1).
+ * Avvia EasyGN su:
+ *   - documenti verdi (tipi_documento.is_readonly=1), oppure
+ *   - documenti N2 modalita=firma con PDF caricato.
  * Firmatario unico = legale rappresentante del subvettore.
- * Parametri: documentoId, subvettoreId (GET o globali SC).
+ * Parametri: documentoId, subvettoreId, return_to (GET o globali SC).
  *
- * Coordinate firma MVP: box fisso pagina 1 (basso-destra).
+ * Coordinate: sign_boxes_json → sessione → EGN_SIGN PDF → fallback pagina 1.
  */
 
 @ini_set('memory_limit', '512M');
@@ -97,7 +99,7 @@ register_shutdown_function(function () use ($documentoId, $subvettoreId) {
     }
 });
 
-// Documento verde + già firmato?
+// Documento verde oppure N2 firma + già firmato?
 sc_lookup(rsEgDoc, "
     SELECT
         d.id,
@@ -106,7 +108,9 @@ sc_lookup(rsEgDoc, "
         COALESCE(d.firmato_il, ''),
         COALESCE(td.nome, 'Documento'),
         COALESCE(td.is_readonly, 0),
-        COALESCE(d.easygn_sign_link, '')
+        COALESCE(d.easygn_sign_link, ''),
+        LOWER(TRIM(COALESCE(d.modalita, ''))),
+        TRIM(COALESCE(d.sign_boxes_json, ''))
     FROM documenti d
     INNER JOIN tipi_documento td ON td.id = d.tipo_documento_id
     WHERE d.id = $documentoId
@@ -150,17 +154,44 @@ if ($usrLoginEg !== '' && strcasecmp($usrLoginEg, 'Guest') !== 0) {
     }
 }
 
-if ((int){rsEgDoc[0][5]} !== 1) {
-    $fail('Documento non configurato come verde (is_readonly)');
+$isVerde = ((int){rsEgDoc[0][5]} === 1);
+$docModalita = trim((string){rsEgDoc[0][7]});
+$signBoxesJson = trim((string){rsEgDoc[0][8]});
+$isN2Firma = ($docModalita === 'firma');
+if (!$isVerde && !$isN2Firma) {
+    $fail('Documento non firmabile (serve is_readonly=1 oppure modalita=firma)');
 }
 $docFile = trim((string){rsEgDoc[0][2]});
 $firmatoIl = trim((string){rsEgDoc[0][3]});
 $docNome = trim((string){rsEgDoc[0][4]});
 $existingLinkJson = trim((string){rsEgDoc[0][6]});
+if ($isN2Firma && $docFile === '') {
+    $fail('Documento N2 senza PDF caricato');
+}
+
+$returnAppEarly = 'grid_documenti_to_sign_wizard';
+if (isset($_GET['return_to']) && trim((string)$_GET['return_to']) !== '') {
+    $candEarly = preg_replace('/[^a-zA-Z0-9_\\-]/', '', (string)$_GET['return_to']);
+    if ($candEarly !== '') {
+        $returnAppEarly = $candEarly;
+    }
+} elseif (!empty($_SESSION['documento_verde_return_to'])) {
+    $candEarly = preg_replace('/[^a-zA-Z0-9_\\-]/', '', (string)$_SESSION['documento_verde_return_to']);
+    if ($candEarly !== '') {
+        $returnAppEarly = $candEarly;
+    }
+}
+if ($isN2Firma && $returnAppEarly === 'grid_documenti_to_sign_wizard') {
+    $returnAppEarly = 'grid_documenti_visionare_firmare_subvectors';
+}
 
 if ($firmatoIl !== '' && $firmatoIl !== '0000-00-00 00:00:00') {
-    $log('già firmato → grid_documenti_to_sign_wizard');
-    sc_redir('grid_documenti_to_sign_wizard', subvettoreId=[subvettoreId]);
+    $log('già firmato → ' . $returnAppEarly);
+    if ($returnAppEarly === 'grid_documenti_visionare_firmare_subvectors') {
+        sc_redir('grid_documenti_visionare_firmare_subvectors', subvettoreId=[subvettoreId]);
+    } else {
+        sc_redir('grid_documenti_to_sign_wizard', subvettoreId=[subvettoreId]);
+    }
 }
 
 // Dichiarazioni: il PDF cambia dopo la compilazione. Un link EasyGN già salvato
@@ -427,7 +458,27 @@ if ($pdfB64 === '' && $docFile !== '') {
                     $tryPaths[] = $ws . '/_lib/file/doc/' . $pdfRelBase;
                     $tryPaths[] = $ws . '/_lib/file/doc/documenti/' . $bn;
                     $tryPaths[] = $ws . '/_lib/file/doc/' . $bn;
+                    $tryPaths[] = $ws . '/_lib/file/doc/form_documenti_visionare_firmare/' . $bn;
+                    $tryPaths[] = $ws . '/_lib/file/doc/form_documenti/' . $bn;
                 }
+                // Upload form N2: Ini->path_doc = .../scriptcase/file/doc (NON workspace _lib)
+                $pathDocDirs = array();
+                if (isset($this->Ini->path_doc) && trim((string)$this->Ini->path_doc) !== '') {
+                    $pathDocDirs[] = rtrim(str_replace('\\', '/', (string)$this->Ini->path_doc), '/');
+                }
+                $pathDocDirs[] = '/opt/Scriptcase/v9-php82/wwwroot/scriptcase/file/doc';
+                $pathDocDirs[] = '/opt/Scriptcase/v9-php81/wwwroot/scriptcase/file/doc';
+                foreach (array_unique($pathDocDirs) as $pd) {
+                    if ($pd === '') {
+                        continue;
+                    }
+                    $tryPaths[] = $pd . '/' . $bn;
+                    $tryPaths[] = $pd . '/' . $pdfRelBase;
+                    $tryPaths[] = $pd . '/form_documenti_visionare_firmare/' . $bn;
+                    $tryPaths[] = $pd . '/form_documenti/' . $bn;
+                    $tryPaths[] = $pd . '/documenti/' . $bn;
+                }
+                $tryPaths = array_values(array_unique($tryPaths));
                 $maxAttempts = 8;
                 for ($attempt = 1; $attempt <= $maxAttempts; $attempt++) {
                     foreach ($tryPaths as $try) {
@@ -435,6 +486,24 @@ if ($pdfB64 === '' && $docFile !== '') {
                             $pdfPath = $try;
                             $pdfPathUsed = $try;
                             break 2;
+                        }
+                    }
+                    // Prefisso/increment SC: sc_*_nome.pdf oppure nome(1).pdf nella stessa cartella
+                    if ($pdfPath === '') {
+                        foreach ($pathDocDirs as $pd) {
+                            if ($pd === '' || !is_dir($pd)) {
+                                continue;
+                            }
+                            $matches = @glob($pd . '/*' . $bn);
+                            if (!empty($matches)) {
+                                foreach ($matches as $match) {
+                                    if (is_readable($match)) {
+                                        $pdfPath = $match;
+                                        $pdfPathUsed = $match;
+                                        break 3;
+                                    }
+                                }
+                            }
                         }
                     }
                     if ($attempt < $maxAttempts) {
@@ -448,7 +517,8 @@ if ($pdfB64 === '' && $docFile !== '') {
                         $goGenerate();
                     }
                     $fail("PDF non leggibile su disco.\nAtteso: " . $tryPaths[0]
-                        . "\n(baseDir=" . $baseDir . ", file=" . $pdfFilename . ')');
+                        . "\n(baseDir=" . $baseDir . ", file=" . $pdfFilename . ')'
+                        . "\nCercato anche in path_doc (scriptcase/file/doc).");
                 }
             }
 
@@ -567,11 +637,34 @@ $easygn_visual_from_mm = function ($pageMm) use ($mm_to_pt, $easygn_position_fro
     );
 };
 
-// Coordinate: prima la sessione scritta da dichiarazioni_pdf, poi il Subject del PDF.
-// Se non ce n'è nessuna, resta il box unico in basso a destra sulla pagina 1.
+// Coordinate: sign_boxes_json (N2) → sessione dichiarazioni_pdf → Subject PDF → fallback p.1.
 $visualsMm = array();
 $signSource = '';
-if ($documentoId > 0 && !empty($_SESSION['docs_pdf_sign'][$documentoId]) && is_array($_SESSION['docs_pdf_sign'][$documentoId])) {
+if ($signBoxesJson !== '') {
+    $dataBoxes = json_decode($signBoxesJson, true);
+    $rowsBoxes = array();
+    if (is_array($dataBoxes) && isset($dataBoxes['visuals']['vettore']) && is_array($dataBoxes['visuals']['vettore'])) {
+        $rowsBoxes = $dataBoxes['visuals']['vettore'];
+    } elseif (is_array($dataBoxes) && isset($dataBoxes[0]) && is_array($dataBoxes[0])) {
+        $rowsBoxes = $dataBoxes;
+    }
+    foreach ($rowsBoxes as $row) {
+        if (!is_array($row) || (int)$row['page'] < 1) {
+            continue;
+        }
+        $visualsMm[] = array(
+            'page' => (int)$row['page'],
+            'x' => isset($row['x']) ? (float)$row['x'] : 0.0,
+            'y' => isset($row['y']) ? (float)$row['y'] : 0.0,
+            'w' => isset($row['w']) ? (float)$row['w'] : 70.0,
+            'h' => isset($row['h']) ? (float)$row['h'] : 14.0,
+        );
+    }
+    if (!empty($visualsMm)) {
+        $signSource = 'sign_boxes_json';
+    }
+}
+if (empty($visualsMm) && $documentoId > 0 && !empty($_SESSION['docs_pdf_sign'][$documentoId]) && is_array($_SESSION['docs_pdf_sign'][$documentoId])) {
     foreach ($_SESSION['docs_pdf_sign'][$documentoId] as $row) {
         if (!is_array($row) || (int)$row['page'] < 1) {
             continue;
@@ -807,7 +900,7 @@ if ($webhookUrl !== '' && preg_match('#^https?://#i', $webhookUrl) === 1) {
     $log('ATTENZIONE webhook_url assente');
 }
 
-$returnApp = 'grid_documenti_to_sign_wizard';
+$returnApp = !empty($isN2Firma) ? 'grid_documenti_visionare_firmare_subvectors' : 'grid_documenti_to_sign_wizard';
 if (isset($_GET['return_to']) && trim((string)$_GET['return_to']) !== '') {
     $candRet = preg_replace('/[^a-zA-Z0-9_\\-]/', '', (string)$_GET['return_to']);
     if ($candRet !== '') {

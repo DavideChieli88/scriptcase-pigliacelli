@@ -1,6 +1,6 @@
-{modalita} = 'upload';
+{ modalita } = 'upload';
 
-$subId = (int){subvettore_id};
+$subId = (int){ subvettore_id };
 if ($subId > 0) {
     sc_lookup(rsFdLs, "
         SELECT login_subvettore
@@ -8,7 +8,7 @@ if ($subId > 0) {
         WHERE id = $subId
         LIMIT 1
     ", 'pigliacelli');
-    $ls = isset({rsFdLs[0][0]}) ? trim((string){rsFdLs[0][0]}) : '';
+    $ls = isset({ rsFdLs[0][0] }) ? trim((string){ rsFdLs[0][0] }) : '';
     if ($ls !== '') {
         $lsSql = str_replace("'", "''", $ls);
         sc_lookup(rsFdUl, "
@@ -18,11 +18,11 @@ if ($subId > 0) {
               AND subvettore_id = $subId
             LIMIT 1
         ", 'pigliacelli');
-        if (!empty({rsFdUl[0][0]})) {
-            {login} = trim((string){rsFdUl[0][0]});
+        if (!empty({ rsFdUl[0][0] })) {
+            { login } = trim((string){ rsFdUl[0][0] });
         }
     }
-    if (trim((string){login}) === '') {
+    if (trim((string){ login }) === '') {
         sc_lookup(rsFdUf, "
             SELECT login
             FROM sec_users
@@ -30,8 +30,8 @@ if ($subId > 0) {
             ORDER BY login
             LIMIT 1
         ", 'pigliacelli');
-        if (!empty({rsFdUf[0][0]})) {
-            {login} = trim((string){rsFdUf[0][0]});
+        if (!empty({ rsFdUf[0][0] })) {
+            { login } = trim((string){ rsFdUf[0][0] });
         }
     }
 }

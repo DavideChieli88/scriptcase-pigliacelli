@@ -1,0 +1,128 @@
+/**
+ * form_documenti_v2 → onBeforeInsert
+ *
+ * modalita:
+ *   upload  → stato 1 (attesa), come form_documenti
+ *   visione → stato 4 se PDF else 1
+ *   firma   → stato 5 se PDF else 1
+ *
+ * Default modalita = upload (retrocompatibile).
+ */
+
+// Normalizza data_scadenza → Y-m-d per MySQL (+ forza ANGA/RENTRI/Albo).
+$scadRaw = isset({data_scadenza}) ? trim((string){data_scadenza}) : '';
+if (strpos($scadRaw, ' ') !== false) {
+    $scadRaw = trim(substr($scadRaw, 0, 10));
+}
+$scadYmd = '';
+if ($scadRaw !== '' && strcasecmp($scadRaw, 'null') !== 0) {
+    if (preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $scadRaw, $mm)) {
+        $scadYmd = $mm[1] . '-' . $mm[2] . '-' . $mm[3];
+    } elseif (preg_match('/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/', $scadRaw, $mm)) {
+        $scadYmd = sprintf('%04d-%02d-%02d', (int)$mm[3], (int)$mm[2], (int)$mm[1]);
+    } elseif (preg_match('/^(\d{2})(\d{2})(\d{4})$/', $scadRaw, $mm)) {
+        $scadYmd = sprintf('%04d-%02d-%02d', (int)$mm[3], (int)$mm[2], (int)$mm[1]);
+    }
+}
+sc_lookup(rsScadGrpBi, "SELECT group_id FROM sec_users_groups WHERE login = '[usr_login]' LIMIT 1", 'pigliacelli');
+$grpScadBi = !empty({rsScadGrpBi[0][0]}) ? (int){rsScadGrpBi[0][0]} : 0;
+if ($grpScadBi === 2) {
+    $tipoScadBi = isset({tipo_documento_id}) ? (int){tipo_documento_id} : 0;
+    $nomeScadBi = '';
+    if ($tipoScadBi > 0) {
+        sc_lookup(rsScadNomeBi, "
+            SELECT COALESCE(nome, '') FROM tipi_documento WHERE id = $tipoScadBi LIMIT 1
+        ", 'pigliacelli');
+        $nomeScadBi = !empty({rsScadNomeBi[0][0]}) ? trim((string){rsScadNomeBi[0][0]}) : '';
+    }
+    $nScadBi = strtolower($nomeScadBi);
+    $mdScadBi = '';
+    if ($nScadBi !== '') {
+        if (strpos($nScadBi, 'ricevuta pagamento anga') === 0 || strpos($nScadBi, 'ricevuta pagamento rentri') === 0) {
+            $mdScadBi = '04-30';
+        } elseif (
+            strpos($nScadBi, 'ricevuta') !== false
+            && strpos($nScadBi, 'albo') !== false
+            && strpos($nScadBi, 'conto terzi') !== false
+        ) {
+            $mdScadBi = '01-31';
+        }
+    }
+    if ($mdScadBi !== '') {
+        $yScadBi = (int)date('Y');
+        $scadYmd = sprintf('%04d-%s', $yScadBi, $mdScadBi);
+        if (date('Y-m-d') >= $scadYmd) {
+            $scadYmd = sprintf('%04d-%s', $yScadBi + 1, $mdScadBi);
+        }
+    }
+}
+if ($scadYmd !== '') {
+    {data_scadenza} = $scadYmd;
+}
+
+$mod = strtolower(trim((string){modalita}));
+if ($mod !== 'upload' && $mod !== 'visione' && $mod !== 'firma') {
+    {modalita} = 'upload';
+    $mod = 'upload';
+}
+
+$file = trim((string){file});
+
+if ($mod === 'upload') {
+    {stato_documento_id} = 1;
+} elseif ($file !== '') {
+    {stato_documento_id} = ($mod === 'firma') ? 5 : 4;
+} else {
+    {stato_documento_id} = 1;
+}
+
+if (trim((string){in_possesso}) === '') {
+    {in_possesso} = 0;
+}
+if (trim((string){is_not_ok}) === '') {
+    {is_not_ok} = 0;
+}
+if (trim((string){subvettore_autista_id}) === '' || (int){subvettore_autista_id} <= 0) {
+    {subvettore_autista_id} = 0;
+}
+if (trim((string){subvettore_mezzo_id}) === '' || (int){subvettore_mezzo_id} <= 0) {
+    {subvettore_mezzo_id} = 0;
+}
+
+$subId = (int){subvettore_id};
+if ($subId > 0) {
+    sc_lookup(rsFdLs, "
+        SELECT login_subvettore
+        FROM subvettori
+        WHERE id = $subId
+        LIMIT 1
+    ", 'pigliacelli');
+    $ls = isset({rsFdLs[0][0]}) ? trim((string){rsFdLs[0][0]}) : '';
+    if ($ls !== '') {
+        $lsSql = str_replace("'", "''", $ls);
+        sc_lookup(rsFdUl, "
+            SELECT login
+            FROM sec_users
+            WHERE login = '$lsSql'
+              AND subvettore_id = $subId
+            LIMIT 1
+        ", 'pigliacelli');
+        if (!empty({rsFdUl[0][0]})) {
+            {login} = trim((string){rsFdUl[0][0]});
+        }
+    }
+    if (trim((string){login}) === '') {
+        sc_lookup(rsFdUf, "
+            SELECT login
+            FROM sec_users
+            WHERE subvettore_id = $subId
+            ORDER BY login
+            LIMIT 1
+        ", 'pigliacelli');
+        if (!empty({rsFdUf[0][0]})) {
+            {login} = trim((string){rsFdUf[0][0]});
+        }
+    }
+}
+
+sc_exec_sql("COMMIT");

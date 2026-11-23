@@ -1,13 +1,36 @@
 /**
  * form_documenti_visionare_firmare → onAfterInsert
  *
- * Commit esplicito sulla connessione pigliacelli, poi redir al blank firme.
+ * Riallinea stato N2 se SC valorizza {file} solo after.
+ * Firma + PDF → editor riquadri.
  */
 
 $docId = (int){id};
 $mod = strtolower(trim((string){modalita}));
 $file = trim((string){file});
 $returnApp = 'grid_documenti_visionare_firmare';
+
+if ($file === '' && $docId > 0) {
+    sc_lookup(rsVfFileAfterIns, "
+        SELECT COALESCE(file, '')
+        FROM documenti
+        WHERE id = $docId
+        LIMIT 1
+    ", 'pigliacelli');
+    $file = isset({rsVfFileAfterIns[0][0]}) ? trim((string){rsVfFileAfterIns[0][0]}) : '';
+}
+
+if ($docId > 0 && $file !== '') {
+    $statoN2 = ($mod === 'firma') ? 5 : 4; // Da firmare | Da visionare
+    sc_exec_sql("
+        UPDATE documenti
+        SET stato_documento_id = $statoN2,
+            updated_at = NOW()
+        WHERE id = $docId
+          AND COALESCE(stato_documento_id, 0) NOT IN (6, 7)
+    ", 'pigliacelli');
+    {stato_documento_id} = $statoN2;
+}
 
 if ($docId > 0 && $mod === 'firma' && $file !== '') {
     sc_commit_trans('pigliacelli');

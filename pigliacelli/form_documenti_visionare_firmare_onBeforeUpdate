@@ -1,19 +1,61 @@
 /**
  * form_documenti_visionare_firmare → onBeforeUpdate
  *
- * N2: non forzare modalita=upload.
- * Con PDF → stato 2 (Caricato).
+ * Non ribassare Visionato(6) / Firmato(7) se si risalva il record.
+ * File Document SC: in update spesso arriva {file}='' anche con upload → non azzerare DB;
+ * se c'e' $_FILES, forza il basename. COMMIT chiude tx lasciate aperte da sc_lookup.
  */
 
 $mod = strtolower(trim((string){modalita}));
 if ($mod !== 'visione' && $mod !== 'firma') {
     {modalita} = 'visione';
+    $mod = 'visione';
 }
 
+$docId = isset({id}) ? (int){id} : 0;
 $file = trim((string){file});
+
+// Upload nuovo in $_FILES ma {file} ancora vuoto
+if ($file === '' && !empty($_FILES) && is_array($_FILES)) {
+    foreach ($_FILES as $up) {
+        if (!is_array($up)) {
+            continue;
+        }
+        $nm = isset($up['name']) ? $up['name'] : '';
+        if (is_array($nm)) {
+            $nm = (string)reset($nm);
+        }
+        $nm = trim((string)$nm);
+        if ($nm !== '') {
+            $file = basename($nm);
+            {file} = $file;
+            break;
+        }
+    }
+}
+
+// Non scrivere file='' in UPDATE se in DB c'e' gia' un allegato
+if ($file === '' && $docId > 0) {
+    sc_lookup(rsVfFileKeep, "
+        SELECT COALESCE(file, '')
+        FROM documenti
+        WHERE id = $docId
+        LIMIT 1
+    ", 'pigliacelli');
+    $prevFile = isset({rsVfFileKeep[0][0]}) ? trim((string){rsVfFileKeep[0][0]}) : '';
+    if ($prevFile !== '' && strcasecmp($prevFile, 'null') !== 0) {
+        $file = $prevFile;
+        {file} = $prevFile;
+    }
+}
+
+$statoNow = (int){stato_documento_id};
+
 if ($file !== '') {
-    {stato_documento_id} = 2; // Caricato
-} elseif (trim((string){stato_documento_id}) === '' || (int){stato_documento_id} <= 0) {
+    if ($statoNow !== 6 && $statoNow !== 7) {
+        {stato_documento_id} = ($mod === 'firma') ? 5 : 4; // Da firmare | Da visionare
+    }
+} elseif ($statoNow <= 0) {
     {stato_documento_id} = 1;
 }
 
@@ -37,3 +79,5 @@ if ($subId > 0 && trim((string){login}) === '') {
         {login} = $ls;
     }
 }
+
+sc_exec_sql("COMMIT");

@@ -72,7 +72,7 @@ Tabelle chiave: `subvettori`, `contratti`, `subvettori_contratti`, `tratte`, `co
 
 **Wizard:** `blank_wizard_landing`, `form_subvettori_starting_wizard_*`, `*_autisti_wizard_*`, `form_subvettori_mezzi_*`, `form_documenti_wizard_*`, `grid_documenti_to_sign_wizard_*`, `generate_doc_to_sign`, `dichiarazioni_pdf`
 
-**Documenti:** `form_documenti_on*`, `docs_multi_select`, `send_doc_expiry_alerts`, `download_documento`
+**Documenti:** `form_documenti_on*`, `docs_multi_select`, `send_doc_expiry_alerts`, `download_document_file`
 
 **Modulo 1:** `modulo_1/get_invoices*`, `web_hook_ddt`, `upsert_societa_and_fornitori`, `upsert_ordini_sga`
 

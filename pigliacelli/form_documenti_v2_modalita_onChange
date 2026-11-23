@@ -1,0 +1,23 @@
+/**
+ * form_documenti_v2 → campo modalita → onChange (Ajax)
+ *
+ * INSERT:
+ *   upload  → nascondi {file} (ops richiede doc; carica il subv dopo)
+ *   visione/firma → mostra {file} (ops carica il PDF ora)
+ * UPDATE: file sempre visibile (salvo altre regole ACL).
+ */
+
+$mod = strtolower(trim((string){modalita}));
+if ($mod !== 'upload' && $mod !== 'visione' && $mod !== 'firma') {
+    $mod = 'upload';
+}
+
+$idDoc = isset({id}) ? (int){id} : 0;
+$isInsert = ($idDoc <= 0);
+
+if ($isInsert && $mod === 'upload') {
+    sc_field_display({file}, 'off');
+} else {
+    // visione/firma in insert, oppure qualsiasi update
+    sc_field_display({file}, 'on');
+}

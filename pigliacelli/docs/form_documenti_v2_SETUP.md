@@ -1,0 +1,61 @@
+# Setup — fusione upload + N2 su **`form_documenti`**
+
+I file `form_documenti_v2_*` nel repo sono la **sorgente da incollare** nell’app SC esistente **`form_documenti`** (non esiste un’app `form_documenti_v2` sul server).  
+`return_app` / redirect usano sempre `form_documenti`.
+
+## In ScriptCase (app `form_documenti`)
+
+1. Aggiungi in layout (se mancano):
+   - `modalita` (select: upload / visione / firma) — default **upload**
+   - `sign_boxes_json` (nascosto ok)
+   - `presa_visione_at` (readonly / nascosto ok)
+2. Pulsanti PHP:
+   - `btn_posiziona_firme` ← `form_documenti_v2_btn_posiziona_firme` (`return_app=form_documenti`)
+   - `btn_presa_visione` ← `form_documenti_v2_btn_presa_visione`
+3. Eventi — sostituisci con i file `form_documenti_v2_*`:
+
+| Evento SC | File repo |
+|-----------|-----------|
+| onScriptInit | `form_documenti_v2_onScriptInit` |
+| onLoadRecord | `form_documenti_v2_onLoadRecord` |
+| onBeforeInsert | `form_documenti_v2_onBeforeInsert` |
+| onBeforeUpdate | `form_documenti_v2_onBeforeUpdate` |
+| onAfterInsert | `form_documenti_v2_onAfterInsert` |
+| onAfterUpdate | `form_documenti_v2_onAfterUpdate` |
+
+4. Lookup `modalita`: valori `upload`, `visione`, `firma` (ENUM DB)
+5. Campo **`modalita` → onChange Ajax**: `form_documenti_v2_modalita_onChange`  
+   - INSERT + `upload` → nasconde `{file}`  
+   - INSERT + `visione`/`firma` → mostra `{file}`  
+   - UPDATE → file on
+6. Genera / deploy **`form_documenti`** + **`blank_posiziona_firme_pdf`** + `grid_documenti`
+
+### Visibilità `file` (attesa)
+| Contesto | file |
+|----------|------|
+| INSERT + upload | nascosto |
+| INSERT + visione/firma | visibile |
+| UPDATE | visibile |
+
+### Se “Tutti i documenti” fa 404
+- Menu → URL app errato o app non generata/deployata
+- Ripristina voce menu su `grid_documenti` (non sulla form)
+
+## Comportamento
+
+| modalita | Stato con PDF | Extra |
+|----------|---------------|--------|
+| upload | 1 → 2 (come oggi) + mail/correzione | — |
+| visione | 4 → 6 (presa visione) | btn presa visione |
+| firma | 5 → 7 (webhook) | blank riquadri + btn posiziona |
+
+## Dipendenze
+
+- `migration_n2_documenti_modalita.sql`
+- `migration_n2_stati_documento.sql` (`stato_documenti` 4–7)
+- `blank_posiziona_firme_pdf` **pubblicato** (aperto solo dal bottone «Posiziona firme», non in auto dopo Salva)
+- `web_hook_firma` con ramo `modalita=firma` → stato 7
+
+### 404 dopo Salva
+Se dopo save compare “Not Found”: di solito `sc_redir` verso un’app non deployata.  
+La v2 **non** fa più redirect automatico al blank; usa il pulsante dopo aver pubblicato `blank_posiziona_firme_pdf`.

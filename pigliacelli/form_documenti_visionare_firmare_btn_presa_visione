@@ -1,0 +1,55 @@
+/**
+ * form_documenti_visionare_firmare → pulsante PHP "Presa visione"
+ * (o riuso da grid/inbox N2)
+ *
+ * Solo modalita=visione + PDF: setta presa_visione_at + stato 6 Visionato.
+ */
+
+$docId = (int){id};
+
+if ($docId <= 0) {
+    sc_error_message('Salva prima il documento.');
+    sc_error_exit();
+}
+
+sc_lookup(rsBtnVis, "
+    SELECT
+        LOWER(TRIM(COALESCE(modalita, ''))),
+        TRIM(COALESCE(file, '')),
+        COALESCE(presa_visione_at, '')
+    FROM documenti
+    WHERE id = $docId
+    LIMIT 1
+", 'pigliacelli');
+
+if ({rsBtnVis} === false || !isset({rsBtnVis[0][0]})) {
+    sc_error_message('Documento non trovato.');
+    sc_error_exit();
+}
+
+$mod = trim((string){rsBtnVis[0][0]});
+$file = trim((string){rsBtnVis[0][1]});
+$gia = trim((string){rsBtnVis[0][2]});
+
+if ($mod !== 'visione') {
+    sc_error_message('La presa visione vale solo per modalita = visione.');
+    sc_error_exit();
+}
+if ($file === '') {
+    sc_error_message('Carica il PDF prima della presa visione.');
+    sc_error_exit();
+}
+
+if ($gia === '' || strpos($gia, '0000-00-00') === 0) {
+    $loginSql = str_replace("'", "''", trim((string)[usr_login]));
+    sc_exec_sql("
+        UPDATE documenti
+        SET presa_visione_at = NOW(),
+            stato_documento_id = 6,
+            updated_at = NOW()
+        WHERE id = $docId
+    ", 'pigliacelli');
+    sc_commit_trans('pigliacelli');
+}
+
+sc_alert('Presa visione registrata.');

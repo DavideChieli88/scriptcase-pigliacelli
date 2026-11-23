@@ -1,14 +1,14 @@
 /**
  * form_documenti → onValidate
- * group_id = 2: file + data_scadenza obbligatori.
- * altri gruppi: subvettore_id obbligatorio (login risolto in onBeforeInsert/Update).
- *
- * Solo subvettore: forza scadenze ANGA/RENTRI 30/04 e Albo 31/01.
+ * group_id = 2: file obbligatorio; data_scadenza obbligatoria salvo tipi con
+ * scadenza fissa readonly (ANGA / RENTRI / Albo conto terzi) → forza data, non validare.
+ * altri gruppi: subvettore_id obbligatorio.
  */
 
 sc_lookup(rsGrp, "SELECT group_id FROM sec_users_groups WHERE login = '[usr_login]' LIMIT 1");
 $groupId = !empty({rsGrp[0][0]}) ? (int){rsGrp[0][0]} : 0;
 
+$scadReadonlyFissa = false;
 if ($groupId === 2) {
     $tipoFixVal = isset({tipo_documento_id}) ? (int){tipo_documento_id} : 0;
     $nomeFixVal = '';
@@ -32,12 +32,17 @@ if ($groupId === 2) {
         }
     }
     if ($mdFixVal !== '') {
+        $scadReadonlyFissa = true;
         $yFixVal = (int)date('Y');
-        $scadFixVal = sprintf('%04d-%s', $yFixVal, $mdFixVal);
-        if (date('Y-m-d') >= $scadFixVal) {
-            $scadFixVal = sprintf('%04d-%s', $yFixVal + 1, $mdFixVal);
+        $scadYmd = sprintf('%04d-%s', $yFixVal, $mdFixVal);
+        if (date('Y-m-d') >= $scadYmd) {
+            $scadYmd = sprintf('%04d-%s', $yFixVal + 1, $mdFixVal);
         }
-        {data_scadenza} = $scadFixVal;
+        // Campo SC = Display ddmmyyyy: Y-m-d qui → "Dati non validi" dopo onValidate.
+        {data_scadenza} = date('d/m/Y', strtotime($scadYmd));
+        if (function_exists('sc_field_readonly')) {
+            sc_field_readonly({data_scadenza}, 'off');
+        }
     }
 }
 
@@ -84,8 +89,11 @@ if ($docIdLock > 0) {
 if ($groupId === 2) {
     $err = array();
 
-    if (empty({data_scadenza}) || {data_scadenza} == 'null') {
-        $err[] = 'data di scadenza';
+    // Tipi con data_scadenza readonly: non validare (valore forzato sopra; il POST spesso è vuoto).
+    if (!$scadReadonlyFissa) {
+        if (empty({data_scadenza}) || {data_scadenza} == 'null') {
+            $err[] = 'data di scadenza';
+        }
     }
 
     $hasFile = trim((string){file}) !== '';

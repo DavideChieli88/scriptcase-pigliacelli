@@ -533,8 +533,17 @@ if ($isUploadSubvettore) {
     }
 
     try {
-        sc_exec_sql("UPDATE documenti SET stato_documento_id = 2, updated_at = NOW(), is_not_ok = 0 WHERE id = " . (int)$docId);
-        sc_log_add('MAIL_DOCS', "onAfterUpdate doc=$docId — stato=caricato, is_not_ok=0");
+        // Non ribassare stati N2 (4 da visionare … 7 firmato)
+        sc_exec_sql("
+            UPDATE documenti
+            SET stato_documento_id = 2,
+                updated_at = NOW(),
+                is_not_ok = 0
+            WHERE id = " . (int)$docId . "
+              AND LOWER(TRIM(COALESCE(modalita, 'upload'))) = 'upload'
+              AND COALESCE(stato_documento_id, 0) NOT IN (4, 5, 6, 7)
+        ");
+        sc_log_add('MAIL_DOCS', "onAfterUpdate doc=$docId — stato=caricato (solo modalita=upload), is_not_ok=0");
 
     } catch (Exception $e) {
         sc_log_add('MAIL_DOCS', "ERRORE onAfterUpdate doc=$docId — aggiornamento stato: " . $e->getMessage());

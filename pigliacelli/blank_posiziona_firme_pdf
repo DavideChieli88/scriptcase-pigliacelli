@@ -346,34 +346,77 @@ if ($mode === 'pdf') {
             }
             $roots[] = '/opt/Scriptcase/v9-php82/wwwroot/scriptcase';
             $roots[] = '/opt/Scriptcase/v9-php81/wwwroot/scriptcase';
-            // UAT: PDF contratti in pigliacelli_workspace/_lib/file/doc/{nome}.pdf
+            // Contratti UAT: _lib/file/doc/{nome}.pdf
+            // Documenti SC: spesso _lib/file/doc/{form_app}/{nome}.pdf (+ prefisso sc_*)
+            $docApps = array(
+                'form_documenti_visionare_firmare',
+                'form_documenti',
+                'form_documenti_v2',
+                'form_documenti_wizard',
+                'grid_documenti',
+                'documenti',
+                'contratti',
+                'templates',
+            );
             $suffixes = array(
-                '',
                 '_lib/file/doc',
                 'file/doc',
                 '_lib/file/doc/contratti',
                 'file/doc/contratti',
+                '_lib/file/img',
+                'file/img',
             );
+            foreach ($docApps as $app) {
+                $suffixes[] = '_lib/file/doc/' . $app;
+                $suffixes[] = 'file/doc/' . $app;
+                $suffixes[] = '_lib/file/img/' . $app;
+                $suffixes[] = 'file/img/' . $app;
+            }
+            $searchDirs = array();
             foreach (array_unique(array_filter($roots)) as $root) {
                 $root = rtrim(str_replace(array('/', '\\'), DIRECTORY_SEPARATOR, (string)$root), '/\\');
                 if ($root === '') {
                     continue;
                 }
-                $candidates = array(
-                    $root . DIRECTORY_SEPARATOR . $baseName,
-                    $root . DIRECTORY_SEPARATOR . $fileName,
-                );
+                $searchDirs[] = $root;
                 foreach ($suffixes as $suf) {
-                    if ($suf === '') {
+                    $searchDirs[] = $root . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $suf);
+                }
+            }
+            $searchDirs = array_values(array_unique(array_filter($searchDirs)));
+            foreach ($searchDirs as $dir) {
+                $try = $dir . DIRECTORY_SEPARATOR . $baseName;
+                if (is_readable($try) && is_file($try)) {
+                    $path = $try;
+                    break;
+                }
+                $tryRel = $dir . DIRECTORY_SEPARATOR . str_replace(array('/', '\\'), DIRECTORY_SEPARATOR, $fileName);
+                if ($tryRel !== $try && is_readable($tryRel) && is_file($tryRel)) {
+                    $path = $tryRel;
+                    break;
+                }
+            }
+            // Prefisso SC sul nome (es. sc_xxx_Codice TEC 03....pdf)
+            if ($path === '') {
+                $lb = chr(91);
+                $rb = chr(93);
+                $globName = str_replace(
+                    array($lb, $rb),
+                    array($lb . $lb . $lb, $rb . $lb . $rb),
+                    $baseName
+                );
+                foreach ($searchDirs as $dir) {
+                    if (!is_dir($dir)) {
                         continue;
                     }
-                    $candidates[] = $root . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $suf)
-                        . DIRECTORY_SEPARATOR . $baseName;
-                }
-                foreach ($candidates as $try) {
-                    if ($try !== '' && is_readable($try) && is_file($try)) {
-                        $path = $try;
-                        break 2;
+                    $matches = @glob($dir . DIRECTORY_SEPARATOR . '*' . $globName);
+                    if (!empty($matches)) {
+                        foreach ($matches as $match) {
+                            if (is_readable($match) && is_file($match)) {
+                                $path = $match;
+                                break 2;
+                            }
+                        }
                     }
                 }
             }
@@ -428,8 +471,9 @@ if ($mode === 'pdf') {
         header('Content-Type: text/plain; charset=UTF-8');
         echo 'PDF non disponibile per questo record.'
             . ' file_db=' . substr($fileRel, 0, 120)
+            . ' basename=' . (isset($baseName) ? $baseName : '')
             . ' easygn_file_id=' . ($easygnFileId !== '' ? $easygnFileId : '(vuoto)')
-            . ' — per i contratti serve contratti.file su disco (dopo generazione PDF) oppure easygn_file_id.';
+            . ' — controlla che il file esista sotto _lib/file/doc (o cartella form_*).';
         exit;
     }
     header('Content-Type: application/pdf');
@@ -450,13 +494,10 @@ if ($fileRel === '' && $easygnFileId === '') {
     );
 }
 
-// 1) se contratti.file e' un .pdf → URL diretto sotto _lib/file/doc/ (come in UAT)
-// 2) altrimenti mode=pdf (risoluzione path) / EasyGN
+// SEMPRE mode=pdf (niente URL diretto ../_lib/file/doc/nome.pdf → MissingPDFException).
+// mode=pdf cerca su disco: _lib/file/doc, form_*, prefissi sc_*, ecc.
 $pdfUrl = '?mode=pdf&target=' . rawurlencode($target) . '&target_id=' . (int)$targetId;
-$basePdfName = basename(str_replace(array('\\', '/'), DIRECTORY_SEPARATOR, (string)$fileRel));
-if ($basePdfName !== '' && preg_match('/\.pdf$/i', $basePdfName)) {
-    $pdfUrl = '../_lib/file/doc/' . rawurlencode($basePdfName);
-} elseif ($easygnFileId !== '') {
+if (trim((string)$fileRel) === '' && $easygnFileId !== '') {
     if ($target === 'contratti') {
         $pdfUrl = '../easygn_download_file/?contrattoId=' . (int)$targetId;
     } else {

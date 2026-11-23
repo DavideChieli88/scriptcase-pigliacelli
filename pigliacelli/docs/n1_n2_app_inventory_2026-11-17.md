@@ -32,7 +32,7 @@ Briefing: [`pigliacelli_briefing_sal_2026-11-17.md`](pigliacelli_briefing_sal_20
 |---------------------|---------|---------|--------------|
 | `grid_documenti_pgl` | Grid | N2 ops | Lista invii PGL (origine=pgl); non mescolare con upload subv |
 | `form_documenti_pgl` | Form | N2 ops | Upload PDF, titolo, subvettore, modalita visione\|firma, invio |
-| `grid_documenti_ricevuti` | Grid | N2 subv | Inbox Documentazione: doc ricevuti da PGL (post-onboarding) |
+| `grid_documenti_visionare_firmare_subvectors` | Grid | N2 subv | Inbox Documentazione: doc ricevuti da PGL (post-onboarding) |
 | `blank_posiziona_firme_pdf` | Blank | N2+N1 | **Creato** in repo + [`blank_posiziona_firme_pdf_SETUP.md`](blank_posiziona_firme_pdf_SETUP.md) — da pubblicare in SC |
 | `grid_contratti_template` | Grid | N1 | Setup: [`form_contratti_template_SETUP.md`](form_contratti_template_SETUP.md) · mig [`../migration_n1_contratti_template_min.sql`](../migration_n1_contratti_template_min.sql) |
 | `form_contratti_template` | Form | N1 | onValidate/onLoad in repo; campo `html_body` = HTML Editor SC |

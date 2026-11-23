@@ -1,0 +1,112 @@
+/**
+ * grid_documenti_visionare_firmare_subvectors → Action Bar btn_firmato
+ *
+ * Scarica PDF firmato via easygn_download_file.
+ * Grid stale: se NON ancora firmato a DB → sc_redir sulla stessa grid.
+ */
+
+if (session_status() !== PHP_SESSION_ACTIVE) {
+    @session_start();
+}
+
+$subId = 0;
+if (isset([subvettoreId]) && (int)[subvettoreId] > 0) {
+    $subId = (int)[subvettoreId];
+}
+if ($subId <= 0 && !empty($_SESSION['vf_subvectors_subvettore_id'])) {
+    $subId = (int)$_SESSION['vf_subvectors_subvettore_id'];
+}
+
+$usrLogin = trim((string)[usr_login]);
+if ($subId <= 0 && $usrLogin !== '' && strcasecmp($usrLogin, 'Guest') !== 0) {
+    $loginSql = str_replace("'", "''", $usrLogin);
+    sc_lookup(rsFirmatoSubAuth, "
+        SELECT COALESCE(su.subvettore_id, 0)
+        FROM sec_users su
+        INNER JOIN sec_users_groups sug
+            ON sug.login = su.login
+           AND sug.group_id = 2
+        WHERE su.login = '$loginSql'
+        LIMIT 1
+    ", 'pigliacelli');
+    $subId = !empty({rsFirmatoSubAuth[0][0]}) ? (int){rsFirmatoSubAuth[0][0]} : 0;
+}
+
+$documentoId = 0;
+if (isset({id}) && (int){id} > 0) {
+    $documentoId = (int){id};
+}
+
+if ($documentoId <= 0) {
+    sc_error_message('Documento non identificato.');
+    return;
+}
+
+sc_lookup(rsSignedDl, "
+    SELECT
+        COALESCE(d.easygn_file_id, ''),
+        COALESCE(d.firmato_il, ''),
+        COALESCE(d.easygn_workflow_id, ''),
+        COALESCE(d.subvettore_id, 0),
+        LOWER(TRIM(COALESCE(d.modalita, ''))),
+        COALESCE(d.stato_documento_id, 0)
+    FROM documenti d
+    WHERE d.id = $documentoId
+    LIMIT 1
+", 'pigliacelli');
+
+if ({rsSignedDl} === false || !isset({rsSignedDl[0][0]})) {
+    sc_error_message('Documento non trovato.');
+    return;
+}
+
+$fileId = trim((string){rsSignedDl[0][0]});
+$firmatoIl = trim((string){rsSignedDl[0][1]});
+$wfId = trim((string){rsSignedDl[0][2]});
+$docSub = (int){rsSignedDl[0][3]};
+$mod = trim((string){rsSignedDl[0][4]});
+$statoId = (int){rsSignedDl[0][5]};
+
+$firmato = (
+    $firmatoIl !== ''
+    && strcasecmp($firmatoIl, 'null') !== 0
+    && strpos($firmatoIl, '0000-00-00') !== 0
+);
+
+if ($subId <= 0 && $docSub > 0) {
+    $subId = $docSub;
+}
+
+// Grid stale: riga mostra Scarica firmato ma DB non ancora firmato
+if (!$firmato && $statoId !== 7) {
+    if (function_exists('sc_log_add')) {
+        sc_log_add('DOCS_VF_SUB', "btn_firmato STALE doc=$documentoId non ancora firmato → redir grid");
+    }
+    [subvettoreId] = $subId;
+    sc_redir('grid_documenti_visionare_firmare_subvectors', subvettoreId=[subvettoreId]);
+    return;
+}
+
+if ($mod !== 'firma') {
+    sc_error_message('Download EasyGN disponibile solo per documenti da firmare.');
+    return;
+}
+if ($subId > 0 && $docSub > 0 && $subId !== $docSub) {
+    sc_error_message('Documento non appartenente al subvettore.');
+    return;
+}
+if ($fileId === '' && $wfId === '') {
+    sc_error_message('PDF firmato non ancora sincronizzato da EasyGN (file_id/workflow vuoti).');
+    return;
+}
+
+[documentoId] = $documentoId;
+[contrattoId] = 0;
+unset($_SESSION['contrattoId']);
+// Query string: vincolo esplicito (niente sticky contratti).
+$openUrl = '../easygn_download_file/?documentoId=' . (int)$documentoId;
+if (function_exists('sc_ajax_javascript')) {
+    sc_ajax_javascript('window.open(' . json_encode($openUrl) . ', "_blank");');
+} else {
+    sc_redir('easygn_download_file', documentoId=[documentoId], '_blank');
+}

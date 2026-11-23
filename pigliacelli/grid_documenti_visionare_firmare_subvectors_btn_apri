@@ -1,0 +1,98 @@
+/**
+ * grid_documenti_visionare_firmare_subvectors → Action Bar btn_apri
+ *
+ * Solo modalita=visione. Label SC: «Presa visione» (o «Apri»).
+ * Marca presa_visione_at + stato 6, poi download_document_file.
+ * Per firma usare btn_anteprima (label diversa).
+ *
+ * Pulsante PHP (non Ajax). Macro SC: {id} senza spazi.
+ */
+
+if (session_status() !== PHP_SESSION_ACTIVE) {
+    @session_start();
+}
+
+$subId = 0;
+if (isset([subvettoreId]) && (int)[subvettoreId] > 0) {
+    $subId = (int)[subvettoreId];
+}
+if ($subId <= 0 && !empty($_SESSION['vf_subvectors_subvettore_id'])) {
+    $subId = (int)$_SESSION['vf_subvectors_subvettore_id'];
+}
+
+$usrLogin = trim((string)[usr_login]);
+if ($subId <= 0 && $usrLogin !== '' && strcasecmp($usrLogin, 'Guest') !== 0) {
+    $loginSql = str_replace("'", "''", $usrLogin);
+    sc_lookup(rsApriSubAuth, "
+        SELECT COALESCE(su.subvettore_id, 0)
+        FROM sec_users su
+        INNER JOIN sec_users_groups sug
+            ON sug.login = su.login
+           AND sug.group_id = 2
+        WHERE su.login = '$loginSql'
+        LIMIT 1
+    ", 'pigliacelli');
+    $subId = !empty({rsApriSubAuth[0][0]}) ? (int){rsApriSubAuth[0][0]} : 0;
+}
+
+$documentoId = 0;
+if (isset({id}) && (int){id} > 0) {
+    $documentoId = (int){id};
+}
+
+if ($documentoId <= 0 || $subId <= 0) {
+    sc_error_message('Documento o subvettore non identificati.');
+    return;
+}
+
+sc_lookup(rsApriChk, "
+    SELECT
+        d.id,
+        LOWER(TRIM(COALESCE(d.modalita, ''))),
+        TRIM(COALESCE(d.file, '')),
+        COALESCE(d.presa_visione_at, '')
+    FROM documenti d
+    WHERE d.id = $documentoId
+      AND d.subvettore_id = $subId
+      AND LOWER(TRIM(COALESCE(d.modalita, ''))) = 'visione'
+    LIMIT 1
+", 'pigliacelli');
+
+if (empty({rsApriChk[0][0]})) {
+    sc_error_message('Presa visione disponibile solo per documenti da visionare.');
+    return;
+}
+
+$mod = trim((string){rsApriChk[0][1]});
+$fileVal = trim((string){rsApriChk[0][2]});
+$presa = trim((string){rsApriChk[0][3]});
+
+if ($fileVal === '') {
+    sc_error_message('Nessun PDF caricato su questo documento.');
+    return;
+}
+
+$giaVisionato = (
+    $presa !== ''
+    && strcasecmp($presa, 'null') !== 0
+    && strpos($presa, '0000-00-00') !== 0
+);
+
+if ($mod === 'visione' && !$giaVisionato) {
+    sc_exec_sql("
+        UPDATE documenti
+        SET presa_visione_at = NOW(),
+            stato_documento_id = 6,
+            updated_at = NOW()
+        WHERE id = $documentoId
+          AND subvettore_id = $subId
+          AND (presa_visione_at IS NULL OR presa_visione_at = '0000-00-00 00:00:00')
+    ", 'pigliacelli');
+    sc_commit_trans('pigliacelli');
+    if (function_exists('sc_log_add')) {
+        sc_log_add('DOCS_VF_SUB', "presa visione doc=$documentoId sub=$subId");
+    }
+}
+
+[documentoId] = $documentoId;
+sc_redir('download_document_file', documentoId=[documentoId], '_blank');

@@ -1,6 +1,7 @@
 /**
  * form_documenti_visionare_firmare → onAfterUpdate
  *
+ * Riallinea stato N2 (4/5) se c'è PDF e non è già 6/7.
  * Redirect editor firme solo se firma + PDF + sign_boxes_json vuoto.
  */
 
@@ -9,6 +10,28 @@ $mod = strtolower(trim((string){modalita}));
 $file = trim((string){file});
 $boxes = trim((string){sign_boxes_json});
 $returnApp = 'grid_documenti_visionare_firmare';
+
+// {file} in after spesso vuoto anche se salvato → rileggi DB
+if ($file === '' && $docId > 0) {
+    sc_lookup(rsVfFileAfter, "
+        SELECT COALESCE(file, '')
+        FROM documenti
+        WHERE id = $docId
+        LIMIT 1
+    ", 'pigliacelli');
+    $file = isset({rsVfFileAfter[0][0]}) ? trim((string){rsVfFileAfter[0][0]}) : '';
+}
+
+if ($docId > 0 && $file !== '') {
+    $statoN2 = ($mod === 'firma') ? 5 : 4;
+    sc_exec_sql("
+        UPDATE documenti
+        SET stato_documento_id = $statoN2,
+            updated_at = NOW()
+        WHERE id = $docId
+          AND COALESCE(stato_documento_id, 0) NOT IN (6, 7)
+    ", 'pigliacelli');
+}
 
 if ($docId > 0 && $mod === 'firma' && $file !== '' && $boxes === '') {
     sc_commit_trans('pigliacelli');

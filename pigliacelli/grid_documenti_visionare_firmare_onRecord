@@ -5,8 +5,8 @@
  * Nome tecnico: view_doc .
  */
 
-$mod = strtolower(trim((string){modalita}));
-$file = trim((string){file});
+$mod = strtolower(trim((string){ modalita }));
+$file = trim((string){ file });
 
 if ($mod === 'firma' && $file !== '') {
     sc_actionbar_show('view_doc');

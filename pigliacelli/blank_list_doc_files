@@ -1,0 +1,135 @@
+/**
+ * ScriptCase blank: blank_list_doc_files → onExecute
+ *
+ * Debug: elenca il contenuto di _lib/file/doc e sottocartelle form_*.
+ * Apri l'app da browser (login SC ok). Elimina dopo il check.
+ */
+
+header('Content-Type: text/html; charset=UTF-8');
+echo '<!DOCTYPE html><html lang="it"><head><meta charset="UTF-8"><title>List doc files</title>';
+echo '<style>body{font-family:Consolas,monospace;font-size:13px;padding:16px;background:#111;color:#ddd}';
+echo 'h1{font-size:18px;color:#fff}h2{font-size:14px;color:#8cf;margin:18px 0 6px}';
+echo 'li{margin:2px 0}.err{color:#f66}.ok{color:#6d6}.meta{color:#888}</style></head><body>';
+echo '<h1>Debug _lib/file/doc</h1>';
+
+$roots = array();
+if (isset($this->Ini->root) && trim((string)$this->Ini->root) !== '') {
+    $appRoot = rtrim((string)$this->Ini->root, '/\\');
+    $roots[] = $appRoot;
+    $ws = @realpath($appRoot . '/..');
+    if ($ws !== false) {
+        $roots[] = $ws;
+    }
+}
+if (isset($this->Ini->path_doc) && trim((string)$this->Ini->path_doc) !== '') {
+    $pd = rtrim(trim((string)$this->Ini->path_doc), '/\\');
+    $roots[] = $pd;
+    $roots[] = dirname($pd);
+}
+if (!empty($_SERVER['DOCUMENT_ROOT'])) {
+    $roots[] = rtrim((string)$_SERVER['DOCUMENT_ROOT'], '/\\');
+}
+$roots[] = '/opt/Scriptcase/v9-php82/wwwroot/scriptcase/app/pigliacelli_workspace';
+$roots[] = '/opt/Scriptcase/v9-php81/wwwroot/scriptcase/app/pigliacelli_workspace';
+$roots[] = '/opt/Scriptcase/v9-php82/wwwroot/scriptcase';
+$roots[] = '/opt/Scriptcase/v9-php81/wwwroot/scriptcase';
+
+$roots = array_values(array_unique(array_filter($roots)));
+
+$subs = array(
+    '_lib/file/doc',
+    'file/doc',
+    '_lib/file/doc/form_documenti_visionare_firmare',
+    'file/doc/form_documenti_visionare_firmare',
+    '_lib/file/doc/form_documenti',
+    'file/doc/form_documenti',
+    '_lib/file/doc/form_documenti_v2',
+    '_lib/file/doc/form_documenti_wizard',
+);
+
+echo '<p class="meta">Ini-&gt;root = '
+    . htmlspecialchars(isset($this->Ini->root) ? (string)$this->Ini->root : '(vuoto)', ENT_QUOTES, 'UTF-8')
+    . '<br>Ini-&gt;path_doc = '
+    . htmlspecialchars(isset($this->Ini->path_doc) ? (string)$this->Ini->path_doc : '(vuoto)', ENT_QUOTES, 'UTF-8')
+    . '</p>';
+
+$seen = array();
+foreach ($roots as $root) {
+    $root = rtrim(str_replace('\\', '/', (string)$root), '/');
+    if ($root === '') {
+        continue;
+    }
+    foreach ($subs as $sub) {
+        $dir = $root . '/' . $sub;
+        $real = @realpath($dir);
+        $key = ($real !== false) ? $real : $dir;
+        if (isset($seen[$key])) {
+            continue;
+        }
+        $seen[$key] = true;
+
+        echo '<h2>' . htmlspecialchars($dir, ENT_QUOTES, 'UTF-8') . '</h2>';
+        if ($real !== false) {
+            echo '<div class="meta">realpath: ' . htmlspecialchars($real, ENT_QUOTES, 'UTF-8') . '</div>';
+        }
+
+        if (!is_dir($dir)) {
+            echo '<p class="err">cartella NON esiste</p>';
+            continue;
+        }
+        if (!is_readable($dir)) {
+            echo '<p class="err">cartella non leggibile</p>';
+            continue;
+        }
+
+        $entries = @scandir($dir);
+        if ($entries === false) {
+            echo '<p class="err">scandir fallita</p>';
+            continue;
+        }
+
+        $files = array();
+        $dirs = array();
+        foreach ($entries as $e) {
+            if ($e === '.' || $e === '..') {
+                continue;
+            }
+            $full = $dir . '/' . $e;
+            if (is_dir($full)) {
+                $dirs[] = $e;
+            } else {
+                $sz = @filesize($full);
+                $mt = @filemtime($full);
+                $files[] = array(
+                    'name' => $e,
+                    'size' => $sz === false ? -1 : (int)$sz,
+                    'mtime' => $mt === false ? 0 : (int)$mt,
+                );
+            }
+        }
+
+        if (empty($dirs) && empty($files)) {
+            echo '<p class="err">cartella VUOTA</p>';
+            continue;
+        }
+
+        echo '<p class="ok">' . count($files) . ' file, ' . count($dirs) . ' sottocartelle</p><ul>';
+        sort($dirs);
+        foreach ($dirs as $d) {
+            echo '<li class="meta">(cartella) ' . htmlspecialchars($d, ENT_QUOTES, 'UTF-8') . '</li>';
+        }
+        usort($files, function ($a, $b) {
+            return strcmp($a['name'], $b['name']);
+        });
+        foreach ($files as $f) {
+            $when = $f['mtime'] > 0 ? date('Y-m-d H:i:s', $f['mtime']) : '?';
+            echo '<li class="ok">'
+                . htmlspecialchars($f['name'], ENT_QUOTES, 'UTF-8')
+                . ' <span class="meta">(' . $f['size'] . ' byte, ' . $when . ')</span></li>';
+        }
+        echo '</ul>';
+    }
+}
+
+echo '<p class="meta">Fine listing.</p></body></html>';
+exit;
