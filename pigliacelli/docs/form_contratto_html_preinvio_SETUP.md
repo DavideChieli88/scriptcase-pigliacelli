@@ -1,0 +1,55 @@
+# Setup — Pre-invio template contratto (N1)
+
+Flusso:
+`send_magic_link_to_subvector` → **form_contratto_html_preinvio** → PDF (`nuovo_contratto_vettore` auto_save) → **blank_posiziona_firme_pdf** → **send_magic_link** (PEC).
+
+Prerequisiti DB: `migration_n1_contratti_template_min.sql` + `migration_n1_template_scelta_contratto.sql` + `migration_n1_template_sign_boxes.sql`.
+
+## 1) Form — `form_contratto_html_preinvio`
+
+1. New Application → **Form** → tabella `contratti`
+2. Campi da mostrare:
+   - `id` (readonly / nascosto ok)
+   - `template_id` — Select  
+     Lookup:
+     ```sql
+     SELECT id, nome
+     FROM contratti_template
+     WHERE attivo = 1
+     ORDER BY is_default DESC, nome ASC
+     ```
+   - `html_body_snapshot` — **HTML Editor** (Save HTML tags ON)
+   - (opz.) virtuale `help_placeholders` — Text Area readonly
+3. Nascondi il resto (file, easygn_*, stati, ecc.)
+4. Where / navigazione: apertura con PK `id` = contratto
+5. **Log OFF** (Insert/Update) — snapshot lungo
+6. Eventi (incolla da repo):
+   - onScriptInit → `form_contratto_html_preinvio_onScriptInit`
+   - onLoad / onLoadAll → `form_contratto_html_preinvio_onLoad`
+   - onValidate → `form_contratto_html_preinvio_onValidate`
+   - onAfterUpdate → `form_contratto_html_preinvio_onAfterUpdate`
+   - campo `template_id` onChange Ajax → `form_contratto_html_preinvio_template_id_onChange`
+7. Label Salva: **«Salva e continua»**
+8. Security: stessi gruppi di `grid_contratti`
+
+## 2) Grid — `send_magic_link_to_subvector`
+
+1. Action Bar: bottone **PHP** (non più Link diretto a `send_magic_link`)
+2. Codice: `grid_contratti_btn_send_magic_link_to_subvector`
+3. Tipo 1 → apre la form; tipo 2/3 → `send_magic_link` come prima
+
+## 3) Blank firme
+
+Ripubblicare `blank_posiziona_firme_pdf` (supporta `next_app=send_magic_link` + pulsante **Salva e invia PEC**).
+
+## 4) Report PDF
+
+`nuovo_contratto_vettore` già legge `html_body_snapshot`. Nessun cambio obbligatorio se già deployato con N1.
+
+## Smoke test
+
+1. Contratto tipo 1 stato 1/2, template master attivo
+2. Click «Invia magic link» → form pre-invio
+3. Cambia template / ritocca HTML → Salva
+4. Si apre editor firme sul PDF
+5. Posiziona → **Salva e invia PEC** → mail come `send_magic_link`

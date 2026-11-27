@@ -4,8 +4,9 @@
  * Action Bar:
  *   btn_apri       — solo visione + PDF
  *   btn_anteprima  — solo firma + PDF + NON ancora firmato
- *   btn_firma      — solo firma + PDF + NON ancora firmato
+ *   btn_firma      — solo firma + PDF + NON ancora firmato + stato diverso da 8
  *   btn_firmato    — solo firma + già firmato_il (nasconde anteprima/firma)
+ *   stato 8 (Firma rifiutata): solo anteprima. Il rifiuto è definitivo.
  *
  * Macro SC: niente spazi dentro le graffe ({modalita} ok).
  */
@@ -13,6 +14,7 @@
 $mod = strtolower(trim((string){modalita}));
 $file = trim((string){file});
 $firmatoIl = trim((string){firmato_il});
+$statoId = (int){stato_documento_id};
 
 $hasFile = ($file !== '');
 $firmato = (
@@ -31,7 +33,11 @@ if ($mod === 'visione' && $hasFile) {
     sc_actionbar_show('btn_apri');
 }
 
-if ($mod === 'firma' && $hasFile && !$firmato) {
+if ($mod === 'firma' && $hasFile && !$firmato && $statoId === 8) {
+    sc_actionbar_show('btn_anteprima');
+}
+
+if ($mod === 'firma' && $hasFile && !$firmato && $statoId !== 8) {
     sc_actionbar_show('btn_anteprima');
     sc_actionbar_show('btn_firma');
 }

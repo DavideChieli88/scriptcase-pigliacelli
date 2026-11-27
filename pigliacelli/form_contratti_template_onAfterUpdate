@@ -20,3 +20,16 @@ if ($id > 0 && $isDefault === 1) {
           AND is_default <> 0
     ", 'pigliacelli');
 }
+
+if (session_status() !== PHP_SESSION_ACTIVE) {
+    @session_start();
+}
+$chgKey = 'tpl_html_changed_' . (int)$id;
+if ($id > 0 && isset($_SESSION[$chgKey]) && $_SESSION[$chgKey] === '1') {
+    sc_exec_sql("
+        UPDATE contratti_template
+        SET sign_boxes_json = NULL
+        WHERE id = " . (int)$id . "
+    ", 'pigliacelli');
+}
+unset($_SESSION[$chgKey]);

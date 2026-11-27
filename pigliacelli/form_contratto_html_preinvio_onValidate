@@ -1,0 +1,72 @@
+/**
+ * form_contratto_html_preinvio → onValidate
+ */
+
+$docId = isset({id}) ? (int){id} : 0;
+$tplId = isset({template_id}) ? (int){template_id} : 0;
+$snap = isset({html_body_snapshot}) ? trim((string){html_body_snapshot}) : '';
+
+if ($docId <= 0) {
+    sc_error_message('Contratto non identificato.');
+    return;
+}
+
+if ($tplId <= 0) {
+    sc_error_message('Selezionare un template.');
+    return;
+}
+
+sc_lookup(rsPreValTpl, "
+    SELECT id, CHAR_LENGTH(COALESCE(html_body, ''))
+    FROM contratti_template
+    WHERE id = " . (int)$tplId . "
+      AND attivo = 1
+    LIMIT 1
+", 'pigliacelli');
+if (empty({rsPreValTpl[0][0]})) {
+    sc_error_message('Template non valido o non attivo.');
+    return;
+}
+
+if ($snap === '' || strlen($snap) < 50) {
+    // Se l'editor HTML non ha postato il body (bug SC), ricopia dal master
+    sc_exec_sql("
+        UPDATE contratti c
+        INNER JOIN contratti_template t ON t.id = " . (int)$tplId . "
+        SET c.html_body_snapshot = t.html_body,
+            c.template_id = t.id,
+            c.sign_boxes_json = t.sign_boxes_json
+        WHERE c.id = " . (int)$docId . "
+    ", 'pigliacelli');
+    sc_lookup(rsPreValLen, "
+        SELECT CHAR_LENGTH(COALESCE(html_body_snapshot, ''))
+        FROM contratti
+        WHERE id = " . (int)$docId . "
+        LIMIT 1
+    ", 'pigliacelli');
+    $len = !empty({rsPreValLen[0][0]}) ? (int){rsPreValLen[0][0]} : 0;
+    if ($len < 200) {
+        sc_error_message(
+            'Testo contratto troppo corto o vuoto. '
+            . 'Scegliere un template con body HTML e salvare di nuovo.'
+        );
+        return;
+    }
+}
+
+sc_lookup(rsPreValTipo, "
+    SELECT COALESCE(tipo_contratto_id, 1), COALESCE(stato_contratto_id, 0)
+    FROM contratti
+    WHERE id = " . (int)$docId . "
+    LIMIT 1
+", 'pigliacelli');
+$tipoId = !empty({rsPreValTipo[0][0]}) ? (int){rsPreValTipo[0][0]} : 1;
+$statoId = !empty({rsPreValTipo[0][1]}) ? (int){rsPreValTipo[0][1]} : 0;
+if ($tipoId !== 1) {
+    sc_error_message('Solo contratti quadro (tipo 1).');
+    return;
+}
+if ($statoId > 2) {
+    sc_error_message('Contratto già oltre lo stato «Inviato al subvettore»: pre-invio non disponibile.');
+    return;
+}

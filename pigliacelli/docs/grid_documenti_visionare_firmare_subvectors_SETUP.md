@@ -63,12 +63,13 @@ WHERE modalita IN ('visione', 'firma')
 | Condizione | `btn_apri` | `btn_anteprima` | `btn_firma` | `btn_firmato` |
 |------------|------------|-----------------|-------------|---------------|
 | visione + PDF | on (presa visione) | off | off | off |
-| firma + PDF, non firmato | off | on (solo PDF) | on → EasyGN | off |
+| firma + PDF, non firmato, stato ≠ 8 | off | on (solo PDF) | on → EasyGN | off |
+| firma + stato 8 (Firma rifiutata, definitivo) | off | on (solo PDF) | off | off |
 | firma + `firmato_il` | off | off | off | on |
 | senza PDF | off | off | off | off |
 
 ## Dipendenze
 
-- `migration_n2_documenti_modalita.sql` / stati 4–7
+- `migration_n2_documenti_modalita.sql` / stati 4–8 (`migration_n2_stato_firma_rifiutata.sql`)
 - `download_document_file` — PDF originale (`btn_apri`, come Documenti ops)
 - `easygn_start_wf_docs` / `easygn_download_file` — firma / PDF firmato

@@ -6,7 +6,9 @@
 2. **Più di un template** (tabella `contratti_template`)
 3. **Scelta del template** alla creazione del contratto quadro tipo 1
 4. Sul contratto resta una **copia** (`html_body_snapshot`) così ritocchi pre-invio non sporcano il master
-5. Poi: PDF da snapshot → `blank_posiziona_firme_pdf` → EasyGN
+5. Pre-invio magic link: `send_magic_link_to_subvector` → `form_contratto_html_preinvio` → PDF → firme → `send_magic_link` (PEC)  
+   Setup: [`form_contratto_html_preinvio_SETUP.md`](form_contratto_html_preinvio_SETUP.md)
+6. Poi lato subvettore: review + EasyGN come oggi
 
 ## Migration
 
@@ -18,15 +20,16 @@
 | `contratto_quadro_standard_template.html` | Stesso HTML (per paste in form / rebuild) |
 | `tools/build_contratto_template_html.py` | Rigenera HTML+SQL dal file Word |
 
-`sign_boxes_json` resta a parte (editor firme).
+Firme di default: `contratti_template.sign_boxes_json` (`migration_n1_template_sign_boxes.sql`). Si copiano su `contratti.sign_boxes_json` in creazione e al cambio template. Se nel pre-invio il testo visibile cambia rispetto al master, le coordinate di quell'invio si azzerano.
 
 ## App
 
 | App | Ruolo |
 |-----|--------|
-| `grid_contratti_template` / `form_contratti_template` | CRUD master (HTML Editor) |
+| `grid_contratti_template` / `form_contratti_template` | CRUD master (HTML Editor) + pulsante firme di default |
 | `control_nuovo_contratto_quadro` | Select **subvettore** + select **template** |
 | `nuovo_contratto_quadro` | Crea contratto + salva `template_id` + copia HTML in snapshot |
+| `form_contratto_html_preinvio` | Pre-invio: template + edit snapshot → PDF + firme → PEC |
 | `nuovo_contratto_vettore` | PDF: `html_body_snapshot` → template master → file Word → plain; placeholder `{{...}}` |
 
 ## Lookup template (campo Control)

@@ -76,6 +76,11 @@ $firmato = (
     && strpos($firmatoIl, '0000-00-00') !== 0
 );
 
+if ($statoId === 8) {
+    sc_error_message('Firma rifiutata. Il documento non può essere firmato di nuovo.');
+    return;
+}
+
 // Grid stale: riga mostra ancora Firma ma DB già firmato / stato 7
 if ($firmato || $statoId === 7) {
     if (function_exists('sc_log_add')) {

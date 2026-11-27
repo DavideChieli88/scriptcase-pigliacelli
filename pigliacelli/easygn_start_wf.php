@@ -635,6 +635,87 @@ if (is_string($pdfBinRaw) && $pdfBinRaw !== '') {
 }
 $log("pdf pageCount=$pdfPageCount");
 
+// Misure reali di ogni pagina (pt). L'allegato A/B è A4 orizzontale (~842 x 595),
+// il corpo è A4 verticale. Senza questo, la Y delle firme usa sempre 841.89.
+$easygn_pdf_page_sizes_pt = function ($bin) {
+    $sizes = array();
+    if (!is_string($bin) || $bin === '') {
+        return $sizes;
+    }
+    $defaultW = 595.28;
+    $defaultH = 841.89;
+    if (preg_match('/\/MediaBox\s*\[\s*([\d\.\-]+)\s+([\d\.\-]+)\s+([\d\.\-]+)\s+([\d\.\-]+)\s*\]/', $bin, $m0)) {
+        $defaultW = abs((float)$m0[3] - (float)$m0[1]);
+        $defaultH = abs((float)$m0[4] - (float)$m0[2]);
+    }
+    if (!preg_match_all('/\/Type\s*\/Page(?!s)/', $bin, $hits, PREG_OFFSET_CAPTURE)) {
+        return $sizes;
+    }
+    $n = 0;
+    foreach ($hits[0] as $hit) {
+        $n++;
+        $pos = (int)$hit[1];
+        $before = substr($bin, 0, $pos);
+        $objAt = strrpos($before, 'obj');
+        $objStart = ($objAt === false) ? max(0, $pos - 200) : $objAt;
+        $objEnd = strpos($bin, 'endobj', $pos);
+        if ($objEnd === false) {
+            $objEnd = min(strlen($bin), $pos + 1500);
+        }
+        $window = substr($bin, $objStart, $objEnd - $objStart);
+        $w = $defaultW;
+        $h = $defaultH;
+        if (preg_match('/\/MediaBox\s*\[\s*([\d\.\-]+)\s+([\d\.\-]+)\s+([\d\.\-]+)\s+([\d\.\-]+)\s*\]/', $window, $mb)) {
+            $w = abs((float)$mb[3] - (float)$mb[1]);
+            $h = abs((float)$mb[4] - (float)$mb[2]);
+        }
+        if (preg_match('/\/Rotate\s+(90|270)\b/', $window)) {
+            $swap = $w;
+            $w = $h;
+            $h = $swap;
+        }
+        $sizes[$n] = array('w' => $w, 'h' => $h);
+    }
+    return $sizes;
+};
+$pdfPageSizesPt = $easygn_pdf_page_sizes_pt(is_string($pdfBinRaw) ? $pdfBinRaw : '');
+$easygn_page_size_pt = function ($pageNo) use ($pdfPageSizesPt) {
+    $pageNo = (int)$pageNo;
+    if (isset($pdfPageSizesPt[$pageNo]) && is_array($pdfPageSizesPt[$pageNo])) {
+        return $pdfPageSizesPt[$pageNo];
+    }
+    return array('w' => 595.28, 'h' => 841.89);
+};
+$landPages = 0;
+foreach ($pdfPageSizesPt as $sz) {
+    if (is_array($sz) && (float)$sz['w'] > (float)$sz['h'] + 1.0) {
+        $landPages++;
+    }
+}
+$log('pdf pagine orizzontali=' . $landPages . '/' . count($pdfPageSizesPt));
+
+// Editor vecchio: ogni pagina misurata come A4 verticale 210x297.
+// Sulle pagine orizzontali si riporta la frazione sulla misura vera.
+$easygn_rescale_legacy_box = function ($box, $version) use ($easygn_page_size_pt) {
+    if (!is_array($box) || (int)$version >= 2) {
+        return $box;
+    }
+    $sz = $easygn_page_size_pt(isset($box['page']) ? $box['page'] : 1);
+    $pageWmm = (float)$sz['w'] * 25.4 / 72.0;
+    $pageHmm = (float)$sz['h'] * 25.4 / 72.0;
+    if ($pageWmm <= 1.0 || $pageHmm <= 1.0) {
+        return $box;
+    }
+    if (abs($pageWmm - 210.0) < 2.0 && abs($pageHmm - 297.0) < 2.0) {
+        return $box;
+    }
+    $box['x'] = (float)$box['x'] * ($pageWmm / 210.0);
+    $box['w'] = (float)$box['w'] * ($pageWmm / 210.0);
+    $box['y'] = (float)$box['y'] * ($pageHmm / 297.0);
+    $box['h'] = (float)$box['h'] * ($pageHmm / 297.0);
+    return $box;
+};
+
 if (!function_exists('easygn_pdf_decode_pdf_string')) {
     function easygn_pdf_decode_pdf_string($raw)
     {
@@ -817,7 +898,8 @@ if (strtolower(trim($signerEmail)) === strtolower(trim($committenteEmail))) {
 }
 
 // 4) Coordinate firma (mm → visuals EasyGN)
-//    — priorità: metadata EGN_SIGN nel PDF (report nuovo_contratto_vettore / variazione_contratto).
+//    — priorità: contratti.sign_boxes_json (editor pre-invio / template).
+//    — poi metadata EGN_SIGN nel PDF (report nuovo_contratto_vettore / variazione_contratto).
 //    — tipo 1: fallback dinamico su conteggio pagine.
 //    — tipo 2/3 senza metadata: offset hardcoded sotto (ultima pagina PDF).
 $EASYGN_SIGN_PAGE = 1;
@@ -867,7 +949,73 @@ $easygn_sign_mm_tipo_1_allegati_ab = static function () {
     ];
 };
 
-if (is_array($pdfSignVisualsFromMeta)
+$signBoxesFromDb = null;
+if ((int)$contrattoId > 0 && isset($this->Db) && is_object($this->Db)) {
+    $rsSignBoxes = $this->Db->Execute("
+        SELECT COALESCE(sign_boxes_json, '')
+        FROM contratti
+        WHERE id = " . (int)$contrattoId . "
+        LIMIT 1
+    ");
+    $rawBoxes = '';
+    if ($rsSignBoxes !== false && !$rsSignBoxes->EOF) {
+        $rawBoxes = isset($rsSignBoxes->fields[0]) ? trim((string)$rsSignBoxes->fields[0]) : '';
+        if ($rawBoxes === '' && isset($rsSignBoxes->fields['sign_boxes_json'])) {
+            $rawBoxes = trim((string)$rsSignBoxes->fields['sign_boxes_json']);
+        }
+        $rsSignBoxes->Close();
+    }
+    if ($rawBoxes !== '') {
+        $decodedBoxes = json_decode($rawBoxes, true);
+        $normBoxRows = function ($rows) {
+            $out = array();
+            if (!is_array($rows)) {
+                return $out;
+            }
+            foreach ($rows as $row) {
+                if (!is_array($row)) {
+                    continue;
+                }
+                $page = isset($row['page']) ? (int)$row['page'] : 0;
+                if ($page < 1) {
+                    continue;
+                }
+                $out[] = array(
+                    'page' => $page,
+                    'x'    => isset($row['x']) ? (float)$row['x'] : 0.0,
+                    'y'    => isset($row['y']) ? (float)$row['y'] : 0.0,
+                    'w'    => isset($row['w']) ? (float)$row['w'] : 0.0,
+                    'h'    => isset($row['h']) ? (float)$row['h'] : 0.0,
+                );
+            }
+            return $out;
+        };
+        if (is_array($decodedBoxes) && isset($decodedBoxes['visuals']) && is_array($decodedBoxes['visuals'])) {
+            $vRows = $normBoxRows(isset($decodedBoxes['visuals']['vettore']) ? $decodedBoxes['visuals']['vettore'] : array());
+            $cRows = $normBoxRows(isset($decodedBoxes['visuals']['committente']) ? $decodedBoxes['visuals']['committente'] : array());
+            if (count($vRows) > 0 || count($cRows) > 0) {
+                $boxVersion = (isset($decodedBoxes['version']) && (int)$decodedBoxes['version'] >= 2) ? 2 : 1;
+                if ($boxVersion < 2) {
+                    $vRows = array_map(function ($b) use ($easygn_rescale_legacy_box) {
+                        return $easygn_rescale_legacy_box($b, 1);
+                    }, $vRows);
+                    $cRows = array_map(function ($b) use ($easygn_rescale_legacy_box) {
+                        return $easygn_rescale_legacy_box($b, 1);
+                    }, $cRows);
+                    $log('sign coords: ricalibro riquadri version 1 sulle pagine orizzontali');
+                }
+                $signBoxesFromDb = array('vettore' => $vRows, 'committente' => $cRows);
+            }
+        }
+    }
+}
+
+if (is_array($signBoxesFromDb)) {
+    $visualsMmListVettore = $signBoxesFromDb['vettore'];
+    $visualsMmListCommittente = $signBoxesFromDb['committente'];
+    $log('sign coords: da contratti.sign_boxes_json (tipo ' . $tipoContrattoId . ') vettore='
+        . count($visualsMmListVettore) . ' committente=' . count($visualsMmListCommittente));
+} elseif (is_array($pdfSignVisualsFromMeta)
     && (count($pdfSignVisualsFromMeta['vettore']) > 0 || count($pdfSignVisualsFromMeta['committente']) > 0)) {
     $visualsMmListVettore = $pdfSignVisualsFromMeta['vettore'];
     $visualsMmListCommittente = $pdfSignVisualsFromMeta['committente'];
@@ -934,27 +1082,29 @@ if (is_array($pdfSignVisualsFromMeta)
 }
 
 $mm_to_pt = function ($mmVal) { return $mmVal * 72 / 25.4; };
-$easygn_position_from_mm = function ($pageMm) use ($mm_to_pt) {
-    // A4 portrait: 595.28 x 841.89 pt (altezza in pt)
-    $pageHeightPt = 841.89;
-    $xPt = $mm_to_pt($pageMm['x']);
-    $yTopPt = $mm_to_pt($pageMm['y']);
-    $wPt = $mm_to_pt($pageMm['w']);
-    $hPt = $mm_to_pt($pageMm['h']);
-
-    $x1 = $xPt;
-    $x2 = $xPt + $wPt;
-    $y1 = $pageHeightPt - $yTopPt - $hPt; // bottom
-    $y2 = $y1 + $hPt;
-
-    return implode(',', array_map(fn($v) => (string)round($v), [$x1, $y1, $x2, $y2]));
-};
-$easygn_visual_from_mm = function ($pageMm) use ($mm_to_pt, $easygn_position_from_mm) {
+$easygn_visual_from_mm = function ($pageMm) use ($mm_to_pt, $easygn_page_size_pt) {
+    $sz = $easygn_page_size_pt(isset($pageMm['page']) ? $pageMm['page'] : 1);
+    $pageW = (float)$sz['w'];
+    $pageH = (float)$sz['h'];
+    if ($pageW < 10) {
+        $pageW = 595.28;
+    }
+    if ($pageH < 10) {
+        $pageH = 841.89;
+    }
     $xPt = (int)round($mm_to_pt($pageMm['x']));
     $yTopPt = (int)round($mm_to_pt($pageMm['y']));
     $wPt = (int)round($mm_to_pt($pageMm['w']));
     $hPt = (int)round($mm_to_pt($pageMm['h']));
     if ($hPt < 37) $hPt = 37; // vincolo API
+    if ($wPt < 1) $wPt = 1;
+    if ($wPt > $pageW) $wPt = (int)floor($pageW);
+    if ($xPt < 0) $xPt = 0;
+    if ($xPt + $wPt > $pageW) $xPt = max(0, (int)round($pageW - $wPt));
+    if ($yTopPt < 0) $yTopPt = 0;
+    if ($yTopPt + $hPt > $pageH) $yTopPt = max(0, (int)round($pageH - $hPt));
+    $y1 = (int)round($pageH - $yTopPt - $hPt);
+    $position = $xPt . ',' . $y1 . ',' . ($xPt + $wPt) . ',' . ($y1 + $hPt);
 
     return [
         "page" => (int)$pageMm['page'],
@@ -962,7 +1112,7 @@ $easygn_visual_from_mm = function ($pageMm) use ($mm_to_pt, $easygn_position_fro
         "height" => $hPt,
         "x" => $xPt,
         "y" => $yTopPt,
-        "position" => $easygn_position_from_mm($pageMm),
+        "position" => $position,
     ];
 };
 

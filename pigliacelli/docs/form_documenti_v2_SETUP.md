@@ -47,12 +47,13 @@ I file `form_documenti_v2_*` nel repo sono la **sorgente da incollare** nell’a
 |----------|---------------|--------|
 | upload | 1 → 2 (come oggi) + mail/correzione | — |
 | visione | 4 → 6 (presa visione) | btn presa visione |
-| firma | 5 → 7 (webhook) | blank riquadri + btn posiziona |
+| firma | 5 → 7 (webhook) oppure 5 → 8 (rifiuto, definitivo) | blank riquadri + btn posiziona |
 
 ## Dipendenze
 
 - `migration_n2_documenti_modalita.sql`
 - `migration_n2_stati_documento.sql` (`stato_documenti` 4–7)
+- `migration_n2_stato_firma_rifiutata.sql` (`stato_documenti` 8)
 - `blank_posiziona_firme_pdf` **pubblicato** (aperto solo dal bottone «Posiziona firme», non in auto dopo Salva)
 - `web_hook_firma` con ramo `modalita=firma` → stato 7
 

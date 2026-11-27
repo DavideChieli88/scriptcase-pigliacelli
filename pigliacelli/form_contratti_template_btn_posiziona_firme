@@ -1,0 +1,61 @@
+/**
+ * form_contratti_template → pulsante PHP "Posiziona firme di default"
+ *
+ * Apre blank_posiziona_firme_pdf sul template (anteprima PDF).
+ * Salva in contratti_template.sign_boxes_json.
+ * Prima: migration_n1_template_sign_boxes.sql
+ */
+
+$tplId = isset({id}) ? (int){id} : 0;
+if ($tplId <= 0) {
+    sc_error_message('Salva il template prima di posizionare le firme.');
+    sc_error_exit();
+}
+
+sc_lookup(rsTplBtnLen, "
+    SELECT CHAR_LENGTH(COALESCE(html_body, ''))
+    FROM contratti_template
+    WHERE id = " . (int)$tplId . "
+    LIMIT 1
+", 'pigliacelli');
+$htmlLen = !empty({rsTplBtnLen[0][0]}) ? (int){rsTplBtnLen[0][0]} : 0;
+if ($htmlLen < 200) {
+    sc_error_message('Il corpo HTML e\' vuoto o troppo corto. Salva il testo, poi posiziona le firme.');
+    sc_error_exit();
+}
+
+$htmlForm = isset({html_body}) ? trim((string){html_body}) : '';
+if ($htmlForm !== '' && strlen($htmlForm) >= 50 && isset($this->Db) && is_object($this->Db)) {
+    $rsTplBtnHtml = $this->Db->Execute("
+        SELECT html_body
+        FROM contratti_template
+        WHERE id = " . (int)$tplId . "
+        LIMIT 1
+    ");
+    if ($rsTplBtnHtml !== false && !$rsTplBtnHtml->EOF) {
+        $htmlDb = '';
+        if (isset($rsTplBtnHtml->fields[0]) && (string)$rsTplBtnHtml->fields[0] !== '') {
+            $htmlDb = (string)$rsTplBtnHtml->fields[0];
+        } elseif (isset($rsTplBtnHtml->fields['html_body'])) {
+            $htmlDb = (string)$rsTplBtnHtml->fields['html_body'];
+        }
+        $rsTplBtnHtml->Close();
+        $norm = function ($html) {
+            $plain = html_entity_decode(strip_tags((string)$html), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+            $plain = preg_replace('/\s+/u', ' ', $plain);
+            return trim((string)$plain);
+        };
+        if ($norm($htmlDb) !== '' && $norm($htmlDb) !== $norm($htmlForm)) {
+            sc_error_message('Il testo in modifica non e\' ancora salvato. Salva il template, poi posiziona le firme.');
+            sc_error_exit();
+        }
+    }
+}
+
+if (session_status() !== PHP_SESSION_ACTIVE) {
+    @session_start();
+}
+$_SESSION['bpf_open_template_id'] = (int)$tplId;
+
+sc_commit_trans('pigliacelli');
+sc_redir('blank_posiziona_firme_pdf', return_app="form_contratti_template");

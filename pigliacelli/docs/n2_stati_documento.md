@@ -1,6 +1,7 @@
 # N2 — Stati documento
 
 Migration: [`../migration_n2_stati_documento.sql`](../migration_n2_stati_documento.sql)  
+Stato 8: [`../migration_n2_stato_firma_rifiutata.sql`](../migration_n2_stato_firma_rifiutata.sql)  
 Tabella lookup: **`stato_documenti`** (FK `documenti.stato_documento_id`).
 
 | id | Nome | Uso |
@@ -12,6 +13,7 @@ Tabella lookup: **`stato_documenti`** (FK `documenti.stato_documento_id`).
 | 5 | Da firmare | N2 `modalita=firma` + PDF |
 | 6 | Visionato | dopo presa visione |
 | 7 | Firmato | dopo EasyGN / webhook (`modalita=firma`) |
+| 8 | Firma rifiutata | EasyGN refused/rejected/declined (e stati analoghi). Il PDF resta. Stato definitivo: non si rifirma |
 
 ## Transizioni N2
 
@@ -19,7 +21,13 @@ Tabella lookup: **`stato_documenti`** (FK `documenti.stato_documento_id`).
 (no file) 1
    +PDF visione → 4 → presa visione → 6
    +PDF firma   → 5 → EasyGN ok     → 7
+                         rifiuto    → 8 (definitivo)
 ```
+
+Il firmatario rifiuta dentro EasyGN. Non c'è un pulsante Rifiuta nel portale e non si può rimettere in firma.
+Nel blank pubblicato `web_hook_firma`, `webhook_handle_documento_member_callback` e `webhook_handle_documento_procedure_callback` chiamano `webhook_mark_documento_firma_rifiutata`: solo `modalita=firma` ancora in stato 5 diventa 8.
+L'inbox `grid_documenti_visionare_firmare_subvectors` ricontrolla le procedure ancora in stato 5 all'apertura.
+Salvare la form non riporta 8 a 5. In inbox restano solo l'anteprima del PDF.
 
 ## File runtime aggiornati
 
@@ -27,6 +35,6 @@ Tabella lookup: **`stato_documenti`** (FK `documenti.stato_documento_id`).
 - `form_documenti_visionare_firmare_onAfterInsert/Update`
 - `form_documenti_visionare_firmare_btn_presa_visione`
 - `form_documenti_onAfterUpdate` (non forza più `=2` su N2)
-- `web_hook_firma` (`=7` se modalita=firma, altrimenti `=2`)
-- Inbox subv: `grid_documenti_visionare_firmare_subvectors_*` + patch `easygn_start_wf_docs` (N2 firma)
+- `web_hook_firma` (`=7` se modalita=firma e firma ok; `=8` se rifiuto, `webhook_mark_documento_firma_rifiutata`)
+- Inbox subv: `grid_documenti_visionare_firmare_subvectors_*` + patch `easygn_start_wf_docs` (N2 firma). Stato 8: niente `btn_firma`
 - Setup: [`grid_documenti_visionare_firmare_subvectors_SETUP.md`](grid_documenti_visionare_firmare_subvectors_SETUP.md)

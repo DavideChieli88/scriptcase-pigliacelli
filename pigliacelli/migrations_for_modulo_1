@@ -1054,3 +1054,14 @@ INSERT INTO `stato_documenti` (`id`, `nome`) VALUES
   (6, 'Visionato'),
   (7, 'Firmato')
 ON DUPLICATE KEY UPDATE `nome` = VALUES(`nome`); 
+
+ALTER TABLE `contratti_template`
+  ADD COLUMN `sign_boxes_json` LONGTEXT NULL
+
+
+  
+INSERT INTO `stato_documenti` (`id`, `nome`) VALUES
+  (8, 'Rifiutato')
+ON DUPLICATE KEY UPDATE `nome` = VALUES(`nome`);
+
+ALTER TABLE `stato_documenti` AUTO_INCREMENT = 9;

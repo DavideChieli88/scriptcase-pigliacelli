@@ -1,0 +1,87 @@
+/**
+ * grid_contratti → Action Bar send_magic_link_to_subvector (PHP)
+ *
+ * N1 tipo 1: non invia subito la PEC.
+ *   → form_contratto_html_preinvio (scelta template + edit snapshot)
+ *   → PDF + blank_posiziona_firme_pdf → send_magic_link
+ *
+ * Tipo 2/3 (appendici) e fallback: comportamento precedente → send_magic_link.
+ *
+ * In SC: sostituire il Link diretto a send_magic_link con questo codice PHP.
+ * Macro: {id} = contratti.id. subvettore da JOIN o globale.
+ */
+
+$contrattoId = 0;
+if (isset({id}) && (int){id} > 0) {
+    $contrattoId = (int){id};
+}
+if ($contrattoId <= 0 && isset([contrattoId]) && (int)[contrattoId] > 0) {
+    $contrattoId = (int)[contrattoId];
+}
+if ($contrattoId <= 0 && isset([contratto]) && (int)[contratto] > 0) {
+    $contrattoId = (int)[contratto];
+}
+
+$subvettoreId = 0;
+if (isset([subvettoreId]) && (int)[subvettoreId] > 0) {
+    $subvettoreId = (int)[subvettoreId];
+}
+if ($subvettoreId <= 0 && isset([subvector]) && (int)[subvector] > 0) {
+    $subvettoreId = (int)[subvector];
+}
+
+if ($contrattoId <= 0) {
+    sc_error_message('Contratto non identificato.');
+    return;
+}
+
+sc_lookup(rsMlBtnCtr, "
+    SELECT
+        COALESCE(c.tipo_contratto_id, 1),
+        COALESCE(c.stato_contratto_id, 0),
+        COALESCE(sc.subvettore_id, 0)
+    FROM contratti c
+    LEFT JOIN subvettori_contratti sc ON sc.contratto_id = c.id
+    WHERE c.id = " . (int)$contrattoId . "
+    ORDER BY sc.id ASC
+    LIMIT 1
+", 'pigliacelli');
+
+if ({rsMlBtnCtr} === false || !isset({rsMlBtnCtr[0][0]})) {
+    sc_error_message('Contratto non trovato.');
+    return;
+}
+
+$tipoId = (int){rsMlBtnCtr[0][0]};
+if ($tipoId <= 0) {
+    $tipoId = 1;
+}
+$statoId = (int){rsMlBtnCtr[0][1]};
+$subFromDb = (int){rsMlBtnCtr[0][2]};
+if ($subvettoreId <= 0 && $subFromDb > 0) {
+    $subvettoreId = $subFromDb;
+}
+
+if ($subvettoreId <= 0) {
+    sc_error_message('Subvettore non collegato al contratto.');
+    return;
+}
+
+if ($statoId > 2) {
+    // Stesso stale di send_magic_link
+    sc_redir('grid_contratti');
+    return;
+}
+
+[contrattoId] = $contrattoId;
+[contratto] = $contrattoId;
+[subvettoreId] = $subvettoreId;
+[subvector] = $subvettoreId;
+
+// Solo tipo 1 → pre-invio template. Appendici: mail diretta come prima.
+if ($tipoId === 1) {
+    sc_redir('form_contratto_html_preinvio', id=[contrattoId]);
+    return;
+}
+
+sc_redir('send_magic_link', contrattoId=[contrattoId]; subvettoreId=[subvettoreId]);

@@ -177,7 +177,8 @@ if ($templateId > 0) {
         UPDATE contratti c
         INNER JOIN contratti_template t ON t.id = " . (int)$templateId . "
         SET c.html_body_snapshot = t.html_body,
-            c.template_id = t.id
+            c.template_id = t.id,
+            c.sign_boxes_json = t.sign_boxes_json
         WHERE c.id = " . (int)$contrattoId . "
     ", 'pigliacelli');
 }

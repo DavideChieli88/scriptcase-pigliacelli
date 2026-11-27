@@ -332,7 +332,7 @@ if ($v2DocId > 0 && ($v2Mod === 'visione' || $v2Mod === 'firma')) {
             SET stato_documento_id = $v2Stato,
                 updated_at = NOW()
             WHERE id = $v2DocId
-              AND COALESCE(stato_documento_id, 0) NOT IN (6, 7)
+              AND COALESCE(stato_documento_id, 0) NOT IN (6, 7, 8)
         ", 'pigliacelli');
     }
     sc_commit_trans('pigliacelli');
@@ -579,7 +579,7 @@ if ($isUploadSubvettore) {
     }
 
     try {
-        // Non ribassare stati N2 (4 da visionare … 7 firmato)
+        // Non ribassare stati N2 (4 da visionare … 8 firma rifiutata)
         sc_exec_sql("
             UPDATE documenti
             SET stato_documento_id = 2,
@@ -587,7 +587,7 @@ if ($isUploadSubvettore) {
                 is_not_ok = 0
             WHERE id = " . (int)$docId . "
               AND LOWER(TRIM(COALESCE(modalita, 'upload'))) = 'upload'
-              AND COALESCE(stato_documento_id, 0) NOT IN (4, 5, 6, 7)
+              AND COALESCE(stato_documento_id, 0) NOT IN (4, 5, 6, 7, 8)
         ");
         sc_log_add('MAIL_DOCS', "onAfterUpdate doc=$docId — stato=caricato (solo modalita=upload), is_not_ok=0");
 

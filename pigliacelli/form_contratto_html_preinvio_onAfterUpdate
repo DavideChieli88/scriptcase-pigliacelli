@@ -1,0 +1,123 @@
+/**
+ * form_contratto_html_preinvio → onAfterUpdate
+ *
+ * 1) Allinea template_id / snapshot (se SC non ha persistito HTML)
+ * 2) Se il testo visibile e' diverso dal template, azzera le firme.
+ *    Se e' uguale, tiene quelle del contratto o copia le default del template.
+ * 3) Genera PDF (nuovo_contratto_vettore auto_save)
+ * 4) Apri blank_posiziona_firme_pdf → poi Continua → send_magic_link
+ */
+
+$docId = isset({id}) ? (int){id} : 0;
+if ($docId <= 0 && isset([contrattoId]) && (int)[contrattoId] > 0) {
+    $docId = (int)[contrattoId];
+}
+if ($docId <= 0) {
+    sc_error_message('Contratto non identificato dopo il salvataggio.');
+    return;
+}
+
+$tplId = isset({template_id}) ? (int){template_id} : 0;
+
+sc_lookup(rsPreAfterSub, "
+    SELECT COALESCE(sc.subvettore_id, 0)
+    FROM subvettori_contratti sc
+    WHERE sc.contratto_id = " . (int)$docId . "
+    ORDER BY sc.id ASC
+    LIMIT 1
+", 'pigliacelli');
+$subId = !empty({rsPreAfterSub[0][0]}) ? (int){rsPreAfterSub[0][0]} : 0;
+if ($subId <= 0 && isset([subvettoreId]) && (int)[subvettoreId] > 0) {
+    $subId = (int)[subvettoreId];
+}
+if ($subId <= 0) {
+    sc_error_message('Subvettore non collegato: impossibile continuare all\'invio.');
+    return;
+}
+
+if ($tplId > 0) {
+    sc_lookup(rsPreAfterLen, "
+        SELECT CHAR_LENGTH(COALESCE(html_body_snapshot, ''))
+        FROM contratti
+        WHERE id = " . (int)$docId . "
+        LIMIT 1
+    ", 'pigliacelli');
+    $snapLen = !empty({rsPreAfterLen[0][0]}) ? (int){rsPreAfterLen[0][0]} : 0;
+    if ($snapLen < 200) {
+        sc_exec_sql("
+            UPDATE contratti c
+            INNER JOIN contratti_template t ON t.id = " . (int)$tplId . "
+            SET c.html_body_snapshot = t.html_body,
+                c.template_id = t.id,
+                c.sign_boxes_json = t.sign_boxes_json
+            WHERE c.id = " . (int)$docId . "
+        ", 'pigliacelli');
+    } else {
+        sc_exec_sql("
+            UPDATE contratti
+            SET template_id = " . (int)$tplId . "
+            WHERE id = " . (int)$docId . "
+        ", 'pigliacelli');
+    }
+}
+
+// Testo diverso dal master ⇒ coordinate del template non valgono.
+// Testo uguale (solo tag/spazi) ⇒ tieni le firme gia' sul contratto,
+// oppure copiale dal template se qui sono ancora vuote.
+$preNorm = function ($html) {
+    $plain = html_entity_decode(strip_tags((string)$html), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+    $plain = preg_replace('/\s+/u', ' ', $plain);
+    return trim((string)$plain);
+};
+$snapPlain = '';
+$masterPlain = '';
+if ($tplId > 0 && isset($this->Db) && is_object($this->Db)) {
+    $rsPreCmp = $this->Db->Execute("
+        SELECT COALESCE(c.html_body_snapshot, ''), COALESCE(t.html_body, '')
+        FROM contratti c
+        LEFT JOIN contratti_template t ON t.id = c.template_id
+        WHERE c.id = " . (int)$docId . "
+        LIMIT 1
+    ");
+    if ($rsPreCmp !== false && !$rsPreCmp->EOF) {
+        $snapPlain = $preNorm(isset($rsPreCmp->fields[0]) ? $rsPreCmp->fields[0] : '');
+        $masterPlain = $preNorm(isset($rsPreCmp->fields[1]) ? $rsPreCmp->fields[1] : '');
+        $rsPreCmp->Close();
+    }
+}
+if ($tplId > 0 && $snapPlain !== '' && $masterPlain !== '' && $snapPlain === $masterPlain) {
+    sc_exec_sql("
+        UPDATE contratti c
+        INNER JOIN contratti_template t ON t.id = c.template_id
+        SET c.sign_boxes_json = IF(
+            c.sign_boxes_json IS NULL OR TRIM(c.sign_boxes_json) = '',
+            t.sign_boxes_json,
+            c.sign_boxes_json
+        )
+        WHERE c.id = " . (int)$docId . "
+    ", 'pigliacelli');
+} else {
+    sc_exec_sql("
+        UPDATE contratti
+        SET sign_boxes_json = NULL
+        WHERE id = " . (int)$docId . "
+    ", 'pigliacelli');
+}
+
+sc_commit_trans('pigliacelli');
+
+[contrattoId] = $docId;
+[contratto] = $docId;
+[subvettoreId] = $subId;
+[subvector] = $subId;
+
+// auto_save via SESSION (non globale SC: altrimenti "Mancano variabili globali: auto_save_pdf")
+$qsFirme = 'contrattoId=' . (int)$docId
+    . '&subvettoreId=' . (int)$subId
+    . '&target=contratti'
+    . '&next_app=send_magic_link'
+    . '&return_app=grid_contratti';
+$_SESSION['pdf_auto_save'] = 'S';
+$_SESSION['pdf_redirect_after'] = '../blank_posiziona_firme_pdf/?' . $qsFirme;
+
+sc_redir('nuovo_contratto_vettore', contratto=[contratto];subvector=[subvector]);

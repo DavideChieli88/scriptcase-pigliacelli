@@ -38,7 +38,7 @@ if ($v2DocId > 0 && ($v2Mod === 'visione' || $v2Mod === 'firma')) {
             SET stato_documento_id = $v2Stato,
                 updated_at = NOW()
             WHERE id = $v2DocId
-              AND COALESCE(stato_documento_id, 0) NOT IN (6, 7)
+              AND COALESCE(stato_documento_id, 0) NOT IN (6, 7, 8)
         ", 'pigliacelli');
         {stato_documento_id} = $v2Stato;
     }

@@ -1,33 +1,147 @@
 /**
  * form_contratti_template → onLoad / onLoadAll / onLoadAllValue
  *
- * Campo virtuale readonly Text Area: help_placeholders
+ * Incollare lo stesso codice in onLoad, onLoadAll e onLoadAllValue.
  *
- * IMPORTANTE: non scrivere letterali {{nome}} nel PHP di ScriptCase:
- * SC li tratta come macro {campo} e li svuota. Costruire con chr().
+ * - help_placeholders sempre valorizzato
+ * - html_body: se editor vuoto/corto, rilegge LONGTEXT da DB
+ * - in insert: precarica dal template is_default
  */
 
 $ph = function ($name) {
     return chr(123) . chr(123) . (string)$name . chr(125) . chr(125);
 };
+$line = function ($label, $name) use ($ph) {
+    return $label . ' : ' . $ph($name) . "\n";
+};
 
-$help = "Placeholder disponibili (sostituiti in generazione PDF)\n"
-    . "Scrivili nel Body HTML come testo, es. " . $ph('vettore_ragione_sociale') . "\n"
+$help = "Placeholder disponibili\n"
+    . "Nel Body HTML puoi scrivere i token tra doppie parentesi graffe.\n"
+    . "In generazione PDF ogni token viene sostituito in automatico con il valore reale del contratto/subvettore.\n"
+    . "Esempio: Numero contratto : " . $ph('contratto_numero') . " → diventa es. 1234\n"
     . "\n"
     . "Contratto:\n"
-    . "  " . $ph('contratto_numero') . "  " . $ph('anno') . "  " . $ph('data_certa') . "\n"
+    . $line('Numero contratto', 'contratto_numero')
+    . $line('Anno', 'anno')
+    . $line('Data certa', 'data_certa')
     . "\n"
     . "Vettore:\n"
-    . "  " . $ph('vettore_ragione_sociale') . "  " . $ph('vettore_citta') . "  " . $ph('vettore_provincia') . "\n"
-    . "  " . $ph('vettore_indirizzo') . "  " . $ph('vettore_civico') . "\n"
-    . "  " . $ph('vettore_cf') . "  " . $ph('vettore_piva') . "  " . $ph('vettore_rea') . "  " . $ph('vettore_albo') . "\n"
-    . "  " . $ph('vettore_reg_imprese_luogo') . "  " . $ph('vettore_reg_imprese_n') . "\n"
+    . $line('Ragione sociale', 'vettore_ragione_sociale')
+    . $line('Citta', 'vettore_citta')
+    . $line('Provincia', 'vettore_provincia')
+    . $line('Indirizzo', 'vettore_indirizzo')
+    . $line('Civico', 'vettore_civico')
+    . $line('Codice fiscale', 'vettore_cf')
+    . $line('Partita IVA', 'vettore_piva')
+    . $line('REA', 'vettore_rea')
+    . $line('Albo', 'vettore_albo')
+    . $line('Luogo registro imprese', 'vettore_reg_imprese_luogo')
+    . $line('N. registro imprese', 'vettore_reg_imprese_n')
     . "\n"
     . "Rappresentante:\n"
-    . "  " . $ph('rapp_nome') . "  " . $ph('rapp_cognome') . "\n"
-    . "  " . $ph('rapp_luogo_nascita') . "  " . $ph('rapp_prov_nascita') . "  " . $ph('rapp_data_nascita') . "\n"
+    . $line('Nome', 'rapp_nome')
+    . $line('Cognome', 'rapp_cognome')
+    . $line('Luogo di nascita', 'rapp_luogo_nascita')
+    . $line('Prov. di nascita', 'rapp_prov_nascita')
+    . $line('Data di nascita', 'rapp_data_nascita')
     . "\n"
-    . "Nota: questo form modifica il template master.\n"
-    . "I contratti gia creati usano lo snapshot finche non lo aggiorni.";
+    . "Nota: questo form modifica il template MASTER.\n"
+    . "I contratti gia creati tengono il loro snapshot finche non lo aggiorni nel pre-invio.\n"
+    . "Firme di default: pulsante Posiziona firme, dopo aver salvato l'HTML.\n"
+    . "Se cambi il testo, le coordinate del template vengono azzerate.";
 
 {help_placeholders} = $help;
+
+$tplId = isset({id}) ? (int){id} : 0;
+$htmlForm = isset({html_body}) ? trim((string){html_body}) : '';
+$htmlFormLen = strlen(trim(strip_tags($htmlForm)));
+
+// UPDATE: editor corto ma DB pieno
+if ($tplId > 0) {
+    sc_lookup(rsTplLen, "
+        SELECT CHAR_LENGTH(COALESCE(html_body, ''))
+        FROM contratti_template
+        WHERE id = " . (int)$tplId . "
+        LIMIT 1
+    ", 'pigliacelli');
+    $dbLen = !empty({rsTplLen[0][0]}) ? (int){rsTplLen[0][0]} : 0;
+
+    if ($htmlFormLen < 200 && $dbLen >= 200) {
+        $htmlDb = '';
+        if (isset($this->Db) && is_object($this->Db)) {
+            $rsTplHtml = $this->Db->Execute("
+                SELECT html_body
+                FROM contratti_template
+                WHERE id = " . (int)$tplId . "
+                LIMIT 1
+            ");
+            if ($rsTplHtml !== false && !$rsTplHtml->EOF) {
+                if (isset($rsTplHtml->fields[0]) && (string)$rsTplHtml->fields[0] !== '') {
+                    $htmlDb = (string)$rsTplHtml->fields[0];
+                } elseif (isset($rsTplHtml->fields['html_body'])) {
+                    $htmlDb = (string)$rsTplHtml->fields['html_body'];
+                }
+                $rsTplHtml->Close();
+            }
+        }
+        if ($htmlDb === '') {
+            sc_lookup(rsTplBody, "
+                SELECT html_body
+                FROM contratti_template
+                WHERE id = " . (int)$tplId . "
+                LIMIT 1
+            ", 'pigliacelli');
+            if (isset({rsTplBody[0][0]})) {
+                $htmlDb = (string){rsTplBody[0][0]};
+            }
+        }
+        if (trim($htmlDb) !== '') {
+            {html_body} = $htmlDb;
+        }
+    }
+}
+
+// INSERT: precarica dal template is_default
+if ($tplId <= 0 && $htmlFormLen < 200) {
+    sc_lookup(rsTplDefId, "
+        SELECT id
+        FROM contratti_template
+        WHERE attivo = 1
+        ORDER BY is_default DESC, id ASC
+        LIMIT 1
+    ", 'pigliacelli');
+    $defId = !empty({rsTplDefId[0][0]}) ? (int){rsTplDefId[0][0]} : 0;
+    if ($defId > 0) {
+        $htmlDef = '';
+        if (isset($this->Db) && is_object($this->Db)) {
+            $rsDefHtml = $this->Db->Execute("
+                SELECT html_body
+                FROM contratti_template
+                WHERE id = " . (int)$defId . "
+                LIMIT 1
+            ");
+            if ($rsDefHtml !== false && !$rsDefHtml->EOF) {
+                if (isset($rsDefHtml->fields[0]) && (string)$rsDefHtml->fields[0] !== '') {
+                    $htmlDef = (string)$rsDefHtml->fields[0];
+                } elseif (isset($rsDefHtml->fields['html_body'])) {
+                    $htmlDef = (string)$rsDefHtml->fields['html_body'];
+                }
+                $rsDefHtml->Close();
+            }
+        }
+        if ($htmlDef === '') {
+            sc_lookup(rsTplDefBody, "
+                SELECT html_body
+                FROM contratti_template
+                WHERE id = " . (int)$defId . "
+                LIMIT 1
+            ", 'pigliacelli');
+            if (isset({rsTplDefBody[0][0]})) {
+                $htmlDef = (string){rsTplDefBody[0][0]};
+            }
+        }
+        if (trim($htmlDef) !== '') {
+            {html_body} = $htmlDef;
+        }
+    }
+}

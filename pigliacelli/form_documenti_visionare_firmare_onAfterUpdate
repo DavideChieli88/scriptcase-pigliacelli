@@ -29,7 +29,7 @@ if ($docId > 0 && $file !== '') {
         SET stato_documento_id = $statoN2,
             updated_at = NOW()
         WHERE id = $docId
-          AND COALESCE(stato_documento_id, 0) NOT IN (6, 7)
+          AND COALESCE(stato_documento_id, 0) NOT IN (6, 7, 8)
     ", 'pigliacelli');
 }
 

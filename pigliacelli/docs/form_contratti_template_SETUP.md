@@ -45,8 +45,11 @@ ORDER BY is_default DESC, attivo DESC, id ASC
    - Label es. `Aiuto placeholder {{ }}`
 4. onValidate: `form_contratti_template_onValidate`
 5. onLoad / onLoadAll: `form_contratti_template_onLoad` (assegna testo a `help_placeholders`; **niente echo**)
-6. onAfterInsert + onAfterUpdate: `form_contratti_template_onAfterUpdate` (un solo default)
-7. Security: stessi gruppi operatori dei contratti
+6. onAfterInsert + onAfterUpdate: `form_contratti_template_onAfterUpdate` (un solo default; azzera `sign_boxes_json` se il testo è cambiato)
+7. Pulsante PHP **Posiziona firme di default** (solo in update): `form_contratti_template_btn_posiziona_firme`
+8. Security: stessi gruppi operatori dei contratti
+
+Migration firme: [`../migration_n1_template_sign_boxes.sql`](../migration_n1_template_sign_boxes.sql) (`sign_boxes_json` su `contratti_template`). Ripubblicare anche `blank_posiziona_firme_pdf`.
 
 ## 3b) Control nuovo contratto — campo template
 
@@ -89,10 +92,11 @@ Sostituzione in `nuovo_contratto_vettore` (non in questa form).
 
 **Nota SC:** nel codice PHP non scrivere letterali `{{nome}}` — ScriptCase li tratta come macro `{campo}`. Le chiavi si costruiscono a runtime (`chr(123)`…).
 
-## 5) Cosa NON fa ancora questo step
+## 5) Firme di default
 
-- Edit HTML **per singolo invio** sullo snapshot
-- Collegamento a `blank_posiziona_firme_pdf` / EasyGN
+Dopo il salvataggio dell'HTML, il pulsante apre `blank_posiziona_firme_pdf` su un'anteprima del template e scrive `contratti_template.sign_boxes_json`.
+
+Alla creazione del contratto e al cambio template quelle coordinate vengono copiate su `contratti.sign_boxes_json`. Nel pre-invio, se il testo visibile resta quello del master, restano; se lo modifichi, si azzerano.
 
 ## Menu
 

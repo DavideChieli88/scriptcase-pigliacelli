@@ -1,0 +1,46 @@
+/**
+ * form_contratto_html_preinvio → campo template_id → onChange (Ajax)
+ *
+ * Ricarica html_body_snapshot dal master scelto.
+ * Confermare in UI: sostituisce il testo già modificato su questo contratto.
+ */
+
+$docId = isset({id}) ? (int){id} : 0;
+$tplId = isset({template_id}) ? (int){template_id} : 0;
+
+if ($docId <= 0 || $tplId <= 0) {
+    return;
+}
+
+sc_lookup(rsPreChgOk, "
+    SELECT id
+    FROM contratti_template
+    WHERE id = " . (int)$tplId . "
+      AND attivo = 1
+    LIMIT 1
+", 'pigliacelli');
+if (empty({rsPreChgOk[0][0]})) {
+    sc_ajax_message('Template non valido o non attivo.');
+    return;
+}
+
+sc_exec_sql("
+    UPDATE contratti c
+    INNER JOIN contratti_template t ON t.id = " . (int)$tplId . "
+    SET c.html_body_snapshot = t.html_body,
+        c.template_id = t.id,
+        c.sign_boxes_json = t.sign_boxes_json
+    WHERE c.id = " . (int)$docId . "
+", 'pigliacelli');
+
+sc_lookup(rsPreChgBody, "
+    SELECT html_body_snapshot
+    FROM contratti
+    WHERE id = " . (int)$docId . "
+    LIMIT 1
+", 'pigliacelli');
+if (isset({rsPreChgBody[0][0]})) {
+    {html_body_snapshot} = (string){rsPreChgBody[0][0]};
+}
+
+sc_ajax_message('Template applicato. Testo e firme di default sono stati copiati su questo contratto.');

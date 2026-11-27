@@ -1,0 +1,165 @@
+/**
+ * form_contratto_html_preinvio → onLoad / onLoadAll / onLoadAllValue
+ *
+ * Incollare lo stesso codice in onLoad, onLoadAll e onLoadAllValue.
+ */
+
+$ph = function ($name) {
+    return chr(123) . chr(123) . (string)$name . chr(125) . chr(125);
+};
+$line = function ($label, $name) use ($ph) {
+    return $label . ' : ' . $ph($name) . "\n";
+};
+
+$docId = isset({id}) ? (int){id} : 0;
+if ($docId <= 0 && isset([contrattoId]) && (int)[contrattoId] > 0) {
+    $docId = (int)[contrattoId];
+}
+
+// Help SEMPRE (niente isset sul virtuale: in SC spesso fallisce e il campo resta vuoto)
+$help = "Pre-invio contratto #" . (int)$docId . "\n"
+    . "1) Scegli il template (default gia selezionato)\n"
+    . "2) Modifica il testo solo per QUESTO invio (il master non cambia)\n"
+    . "3) Salva → PDF → posiziona firme → invio PEC\n"
+    . "\n"
+    . "Placeholder disponibili\n"
+    . "Nel Body HTML puoi scrivere i token tra doppie parentesi graffe.\n"
+    . "In generazione PDF ogni token viene sostituito in automatico con il valore reale del contratto/subvettore.\n"
+    . "Esempio: Numero contratto : " . $ph('contratto_numero') . " → diventa es. 1234\n"
+    . "\n"
+    . "Contratto:\n"
+    . $line('Numero contratto', 'contratto_numero')
+    . $line('Anno', 'anno')
+    . $line('Data certa', 'data_certa')
+    . "\n"
+    . "Vettore:\n"
+    . $line('Ragione sociale', 'vettore_ragione_sociale')
+    . $line('Citta', 'vettore_citta')
+    . $line('Provincia', 'vettore_provincia')
+    . $line('Indirizzo', 'vettore_indirizzo')
+    . $line('Civico', 'vettore_civico')
+    . $line('Codice fiscale', 'vettore_cf')
+    . $line('Partita IVA', 'vettore_piva')
+    . $line('REA', 'vettore_rea')
+    . $line('Albo', 'vettore_albo')
+    . $line('Luogo registro imprese', 'vettore_reg_imprese_luogo')
+    . $line('N. registro imprese', 'vettore_reg_imprese_n')
+    . "\n"
+    . "Rappresentante:\n"
+    . $line('Nome', 'rapp_nome')
+    . $line('Cognome', 'rapp_cognome')
+    . $line('Luogo di nascita', 'rapp_luogo_nascita')
+    . $line('Prov. di nascita', 'rapp_prov_nascita')
+    . $line('Data di nascita', 'rapp_data_nascita')
+    . "\n"
+    . "Nota: qui modifichi solo lo SNAPSHOT di questo contratto.\n"
+    . "Il template master in «Template contratti» non viene alterato.";
+
+{help_placeholders} = $help;
+
+if ($docId <= 0) {
+    return;
+}
+
+$tipoId = isset({tipo_contratto_id}) ? (int){tipo_contratto_id} : 0;
+if ($tipoId <= 0) {
+    sc_lookup(rsPreTipo, "
+        SELECT COALESCE(tipo_contratto_id, 1)
+        FROM contratti
+        WHERE id = $docId
+        LIMIT 1
+    ", 'pigliacelli');
+    $tipoId = !empty({rsPreTipo[0][0]}) ? (int){rsPreTipo[0][0]} : 1;
+}
+
+if ($tipoId !== 1) {
+    sc_error_message('Il pre-invio template vale solo per il contratto quadro (tipo 1).');
+    sc_redir('grid_contratti');
+    return;
+}
+
+$tplId = isset({template_id}) ? (int){template_id} : 0;
+if ($tplId <= 0) {
+    sc_lookup(rsPreTplCur, "
+        SELECT COALESCE(template_id, 0)
+        FROM contratti
+        WHERE id = $docId
+        LIMIT 1
+    ", 'pigliacelli');
+    $tplId = !empty({rsPreTplCur[0][0]}) ? (int){rsPreTplCur[0][0]} : 0;
+}
+if ($tplId <= 0) {
+    sc_lookup(rsPreTplDef, "
+        SELECT id
+        FROM contratti_template
+        WHERE attivo = 1
+        ORDER BY is_default DESC, id ASC
+        LIMIT 1
+    ", 'pigliacelli');
+    if (!empty({rsPreTplDef[0][0]})) {
+        $tplId = (int){rsPreTplDef[0][0]};
+    }
+}
+if ($tplId > 0) {
+    {template_id} = $tplId;
+}
+
+sc_lookup(rsPreSnapLen, "
+    SELECT CHAR_LENGTH(COALESCE(html_body_snapshot, ''))
+    FROM contratti
+    WHERE id = $docId
+    LIMIT 1
+", 'pigliacelli');
+$snapLenDb = !empty({rsPreSnapLen[0][0]}) ? (int){rsPreSnapLen[0][0]} : 0;
+
+$reloadKey = 'preinvio_snap_reload_' . $docId;
+
+if ($snapLenDb < 200 && $tplId > 0) {
+    sc_exec_sql("
+        UPDATE contratti c
+        INNER JOIN contratti_template t ON t.id = " . (int)$tplId . "
+        SET c.html_body_snapshot = t.html_body,
+            c.template_id = t.id,
+            c.sign_boxes_json = t.sign_boxes_json
+        WHERE c.id = " . (int)$docId . "
+    ", 'pigliacelli');
+    sc_commit_trans('pigliacelli');
+
+    if (empty($_SESSION[$reloadKey])) {
+        $_SESSION[$reloadKey] = 1;
+        [contrattoId] = $docId;
+        [contratto] = $docId;
+        sc_redir('form_contratto_html_preinvio', id=[contrattoId]);
+        return;
+    }
+}
+
+if (!empty($_SESSION[$reloadKey])) {
+    unset($_SESSION[$reloadKey]);
+}
+
+$snapForm = isset({html_body_snapshot}) ? trim((string){html_body_snapshot}) : '';
+$snapFormLen = strlen(trim(strip_tags($snapForm)));
+if ($snapFormLen < 200 && isset($this->Db) && is_object($this->Db)) {
+    $rsPreHtml = $this->Db->Execute("
+        SELECT html_body_snapshot
+        FROM contratti
+        WHERE id = " . (int)$docId . "
+        LIMIT 1
+    ");
+    if ($rsPreHtml !== false && !$rsPreHtml->EOF) {
+        $htmlBody = '';
+        if (isset($rsPreHtml->fields[0]) && (string)$rsPreHtml->fields[0] !== '') {
+            $htmlBody = (string)$rsPreHtml->fields[0];
+        } elseif (isset($rsPreHtml->fields['html_body_snapshot'])) {
+            $htmlBody = (string)$rsPreHtml->fields['html_body_snapshot'];
+        }
+        $rsPreHtml->Close();
+        if (trim($htmlBody) !== '') {
+            {html_body_snapshot} = $htmlBody;
+        }
+    }
+}
+
+[contrattoId] = $docId;
+[contratto] = $docId;

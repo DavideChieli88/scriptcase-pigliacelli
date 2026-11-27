@@ -1,7 +1,7 @@
 /**
  * form_documenti_visionare_firmare → onBeforeUpdate
  *
- * Non ribassare Visionato(6) / Firmato(7) se si risalva il record.
+ * Non ribassare Visionato(6) / Firmato(7) / Firma rifiutata(8) se si risalva il record.
  * File Document SC: in update spesso arriva {file}='' anche con upload → non azzerare DB;
  * se c'e' $_FILES, forza il basename. COMMIT chiude tx lasciate aperte da sc_lookup.
  */
@@ -52,7 +52,7 @@ if ($file === '' && $docId > 0) {
 $statoNow = (int){stato_documento_id};
 
 if ($file !== '') {
-    if ($statoNow !== 6 && $statoNow !== 7) {
+    if ($statoNow !== 6 && $statoNow !== 7 && $statoNow !== 8) {
         {stato_documento_id} = ($mod === 'firma') ? 5 : 4; // Da firmare | Da visionare
     }
 } elseif ($statoNow <= 0) {

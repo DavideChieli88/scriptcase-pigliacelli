@@ -67,7 +67,7 @@ $statoNow = (int){stato_documento_id};
 
 if ($mod === 'visione' || $mod === 'firma') {
     if ($file !== '') {
-        if ($statoNow !== 6 && $statoNow !== 7) {
+        if ($statoNow !== 6 && $statoNow !== 7 && $statoNow !== 8) {
             {stato_documento_id} = ($mod === 'firma') ? 5 : 4;
         }
     } elseif ($statoNow <= 0) {

@@ -2,11 +2,13 @@
  * ScriptCase blank: blank_posiziona_firme_pdf → onExecute
  *
  * Editor riquadri firma su PDF (UX tipo Collab).
- * Salva sign_boxes_json su documenti o contratti (schema EGN_SIGN / mm).
+ * Salva sign_boxes_json su documenti, contratti o contratti_template (schema EGN_SIGN / mm).
  *
  * Parametri:
  *   documentoId / contrattoId  = id riga (globali SC o GET)
- *   target (solo GET interno)  = documenti | contratti (default documenti)
+ *   target (solo GET interno)  = documenti | contratti | template (default documenti)
+ *   template: il bottone della form mette $_SESSION['bpf_open_template_id']
+ *             (niente globale SC templateId)
  *   return_app                 = app SC per Esci (opzionale)
  *   mode                       = ui | pdf | save
  *
@@ -72,27 +74,48 @@ if ($mode === '') {
     $mode = 'ui';
 }
 
-// target solo da GET (pdf/save interni) — niente globale SC [target]
-$target = strtolower($bpf_param(array('target'), 'documenti'));
-if ($target !== 'contratti' && $target !== 'documenti') {
-    $target = 'documenti';
+if (session_status() !== PHP_SESSION_ACTIVE) {
+    @session_start();
 }
 
-$docIdIn = (int)$bpf_param(array('documentoId', 'documento_id'), '0');
-$ctrIdIn = (int)$bpf_param(array('contrattoId', 'contratto_id'), '0');
-// Form Execute SC: globali [documentoId] / [contrattoId]
-if ($docIdIn <= 0 && isset([documentoId]) && (int)[documentoId] > 0) {
-    $docIdIn = (int)[documentoId];
+// target solo da GET (pdf/save interni) — niente globale SC [target] / [templateId]
+$targetRaw = strtolower($bpf_param(array('target'), ''));
+$docFromReq = (int)$bpf_param(array('documentoId', 'documento_id'), '0');
+$ctrFromReq = (int)$bpf_param(array('contrattoId', 'contratto_id'), '0');
+$tplFromSess = !empty($_SESSION['bpf_open_template_id']) ? (int)$_SESSION['bpf_open_template_id'] : 0;
+if ($docFromReq > 0 || $ctrFromReq > 0) {
+    unset($_SESSION['bpf_open_template_id']);
+    $tplFromSess = 0;
 }
-if ($ctrIdIn <= 0 && isset([contrattoId]) && (int)[contrattoId] > 0) {
-    $ctrIdIn = (int)[contrattoId];
+
+$target = 'documenti';
+if ($targetRaw === 'contratti' || $targetRaw === 'documenti' || $targetRaw === 'template') {
+    $target = $targetRaw;
+} elseif ($tplFromSess > 0) {
+    $target = 'template';
 }
+
+$docIdIn = $docFromReq;
+$ctrIdIn = $ctrFromReq;
+if ($target !== 'template') {
+    if ($docIdIn <= 0 && isset([documentoId]) && (int)[documentoId] > 0) {
+        $docIdIn = (int)[documentoId];
+    }
+    if ($ctrIdIn <= 0 && isset([contrattoId]) && (int)[contrattoId] > 0) {
+        $ctrIdIn = (int)[contrattoId];
+    }
+    if ($target === 'documenti' && $ctrIdIn > 0 && $docIdIn <= 0 && $docFromReq <= 0) {
+        $target = 'contratti';
+    }
+}
+
 // GET interno mode=pdf|save usa target_id in query string (non globale SC)
 $targetId = (int)$bpf_param(array('target_id'), '0');
-if ($target === 'documenti' && $ctrIdIn > 0 && $docIdIn <= 0) {
-    $target = 'contratti';
-}
-if ($targetId <= 0) {
+if ($target === 'template') {
+    if ($targetId <= 0) {
+        $targetId = $tplFromSess;
+    }
+} elseif ($targetId <= 0) {
     $targetId = ($target === 'contratti') ? $ctrIdIn : $docIdIn;
 }
 if ($target === 'contratti' && $targetId <= 0) {
@@ -130,16 +153,32 @@ if ($returnApp === '' && isset([return_app]) && trim((string)[return_app]) !== '
 if ($returnApp === '' && isset([returnApp]) && trim((string)[returnApp]) !== '') {
     $returnApp = trim((string)[returnApp]);
 }
+
+// N1 pre-invio: dopo firme → Continua verso send_magic_link (o altra app)
+$nextApp = $bpf_param(array('next_app', 'nextApp'), '');
+if ($nextApp === '' && isset([next_app]) && trim((string)[next_app]) !== '') {
+    $nextApp = trim((string)[next_app]);
+}
+$nextApp = preg_replace('/[^a-zA-Z0-9_\-]/', '', $nextApp);
+$nextSubId = (int)$bpf_param(array('subvettoreId', 'subvector'), '0');
+if ($nextSubId <= 0 && isset([subvettoreId]) && (int)[subvettoreId] > 0) {
+    $nextSubId = (int)[subvettoreId];
+}
+if ($nextSubId <= 0 && isset([subvector]) && (int)[subvector] > 0) {
+    $nextSubId = (int)[subvector];
+}
+
 $titleDoc = '';
 $fileRel = '';
 $existingJson = '';
 $easygnFileId = '';
+$templateHtml = '';
 
 if ($targetId <= 0 && $mode !== 'ui') {
     if ($mode === 'save') {
-        $bpf_json_out(array('ok' => false, 'error' => 'Manca documentoId/contrattoId'), 400);
+        $bpf_json_out(array('ok' => false, 'error' => 'Manca documentoId/contrattoId/template'), 400);
     }
-    $bpf_fail('Manca documentoId o contrattoId.');
+    $bpf_fail('Manca documentoId, contrattoId o template.');
 }
 
 if ($targetId > 0) {
@@ -181,6 +220,48 @@ if ($targetId > 0) {
         ", 'pigliacelli');
         if ({rsBpfDocMeta} !== false && isset({rsBpfDocMeta[0][0]})) {
             $existingJson = trim((string){rsBpfDocMeta[0][0]});
+        }
+    } elseif ($target === 'template') {
+        sc_lookup(rsBpfTpl, "
+            SELECT id, COALESCE(nome, '')
+            FROM contratti_template
+            WHERE id = " . (int)$targetId . "
+            LIMIT 1
+        ", 'pigliacelli');
+        if ({rsBpfTpl} === false || !isset({rsBpfTpl[0][0]}) || (int){rsBpfTpl[0][0]} <= 0) {
+            if ($mode === 'save') {
+                $bpf_json_out(array('ok' => false, 'error' => 'Template non trovato'), 404);
+            }
+            $bpf_fail('Template #' . $targetId . ' non trovato.');
+        }
+        $titleDoc = 'Template ' . trim((string){rsBpfTpl[0][1]});
+        $fileRel = 'preview';
+        if (isset($this->Db) && is_object($this->Db)) {
+            $rsBpfTplBody = $this->Db->Execute("
+                SELECT html_body, COALESCE(sign_boxes_json, '')
+                FROM contratti_template
+                WHERE id = " . (int)$targetId . "
+                LIMIT 1
+            ");
+            if ($rsBpfTplBody !== false && !$rsBpfTplBody->EOF) {
+                if (isset($rsBpfTplBody->fields[0])) {
+                    $templateHtml = (string)$rsBpfTplBody->fields[0];
+                } elseif (isset($rsBpfTplBody->fields['html_body'])) {
+                    $templateHtml = (string)$rsBpfTplBody->fields['html_body'];
+                }
+                if (isset($rsBpfTplBody->fields[1])) {
+                    $existingJson = trim((string)$rsBpfTplBody->fields[1]);
+                } elseif (isset($rsBpfTplBody->fields['sign_boxes_json'])) {
+                    $existingJson = trim((string)$rsBpfTplBody->fields['sign_boxes_json']);
+                }
+                $rsBpfTplBody->Close();
+            }
+        }
+        if (trim($templateHtml) === '') {
+            if ($mode === 'save') {
+                $bpf_json_out(array('ok' => false, 'error' => 'Template senza HTML'), 404);
+            }
+            $bpf_fail('Template #' . $targetId . ' senza corpo HTML.');
         }
     } else {
         sc_lookup(rsBpfCtr, "
@@ -271,12 +352,19 @@ if ($mode === 'save') {
             );
         }
     }
+    $boxVersion = (isset($decoded['version']) && (int)$decoded['version'] >= 2) ? 2 : 1;
     $payload = json_encode(
-        array('version' => 1, 'visuals' => $visuals),
+        array('version' => $boxVersion, 'visuals' => $visuals),
         JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
     );
     $sqlJson = str_replace("'", "''", $payload);
-    $table = ($target === 'contratti') ? 'contratti' : 'documenti';
+    if ($target === 'template') {
+        $table = 'contratti_template';
+    } elseif ($target === 'contratti') {
+        $table = 'contratti';
+    } else {
+        $table = 'documenti';
+    }
     sc_exec_sql("
         UPDATE `$table`
         SET sign_boxes_json = '$sqlJson'
@@ -291,6 +379,326 @@ if ($mode === 'save') {
         . ' by=' . $usrLogin
     );
     $bpf_json_out(array('ok' => true, 'sign_boxes_json' => $payload));
+}
+
+if ($mode === 'pdf' && $target === 'template') {
+    $htmlPrev = (string)$templateHtml;
+    if (preg_match('/<body[^>]*>(.*)<\/body>/is', $htmlPrev, $mTplBody)) {
+        $htmlPrev = $mTplBody[1];
+    }
+    $phOpen = chr(123) . chr(123);
+    $phClose = chr(125) . chr(125);
+    $samples = array(
+        'contratto_numero' => '1001',
+        'anno' => date('Y'),
+        'data_certa' => date('d/m/Y'),
+        'vettore_ragione_sociale' => 'Esempio Trasporti S.r.l.',
+        'vettore_citta' => 'Frosinone',
+        'vettore_provincia' => 'FR',
+        'vettore_indirizzo' => 'Via Roma',
+        'vettore_civico' => '10',
+        'vettore_cf' => '12345678901',
+        'vettore_piva' => '12345678901',
+        'vettore_rea' => 'FR-123456',
+        'vettore_albo' => 'AB123456',
+        'vettore_reg_imprese_luogo' => 'Frosinone',
+        'vettore_reg_imprese_n' => '12345678901',
+        'rapp_nome' => 'Mario',
+        'rapp_cognome' => 'Rossi',
+        'rapp_luogo_nascita' => 'Roma',
+        'rapp_prov_nascita' => 'RM',
+        'rapp_data_nascita' => '01/01/1980',
+    );
+    foreach ($samples as $phName => $phVal) {
+        $htmlPrev = str_replace($phOpen . $phName . $phClose, $phVal, $htmlPrev);
+        $htmlPrev = preg_replace(
+            '/\{\{\s*' . preg_quote($phName, '/') . '\s*\}\}/u',
+            str_replace(array('\\', '$'), array('\\\\', '\\$'), $phVal),
+            $htmlPrev
+        );
+    }
+
+    // Stessa densita' di nuovo_contratto_vettore (snapshot): senza questo
+    // l'anteprima resta ~22 pag e il PDF contratto, compattato, ne ha di meno.
+    $htmlPrev = preg_replace('/<!--\[if.*?<!\[endif\]-->/is', '', $htmlPrev);
+    $htmlPrev = preg_replace('/<script\b[^>]*>.*?<\/script>/is', '', $htmlPrev);
+    $htmlPrev = preg_replace('/page-break-[a-z]+\s*:\s*[^;]+;?/i', '', $htmlPrev);
+    $htmlPrev = preg_replace('/mso-[a-z-]+:[^;]+;?/i', '', $htmlPrev);
+    $htmlPrev = str_replace("\xc2\xa0", '&nbsp;', $htmlPrev);
+    $htmlPrev = preg_replace('/line-height\s*:\s*[^;]+;?/i', 'line-height:1.0;', $htmlPrev);
+    $htmlPrev = preg_replace('/margin\s*:\s*[^;]+;?/i', 'margin:0 0 1pt 0;', $htmlPrev);
+    $htmlPrev = preg_replace('/margin-(top|bottom)\s*:\s*[^;]+;?/i', '', $htmlPrev);
+    $htmlPrev = preg_replace('/padding\s*:\s*[^;]+;?/i', 'padding:0;', $htmlPrev);
+    $htmlPrev = preg_replace('/font-size\s*:\s*1[12]pt;?/i', 'font-size:10pt;', $htmlPrev);
+    $htmlPrev = preg_replace('/<p[^>]*>\s*(?:&nbsp;|\xc2\xa0|\s|<br\s*\/?>)*\s*<\/p>/iu', '', $htmlPrev);
+    $htmlPrev = preg_replace('/(<br\s*\/?>\s*){2,}/i', '<br />', $htmlPrev);
+    $htmlPrev = '<div style="font-family:Arial,Helvetica,sans-serif;font-size:9.5pt;line-height:1.0;text-align:justify;">'
+        . $htmlPrev
+        . '</div>';
+
+    $tcpdfOk = class_exists('TCPDF', false);
+    if (!$tcpdfOk) {
+        $bases = array();
+        if (isset($this->Ini)) {
+            foreach (array('path_prod', 'path_third', 'path_aplicacao', 'root', 'path_doc') as $prop) {
+                if (isset($this->Ini->$prop) && trim((string)$this->Ini->$prop) !== '') {
+                    $bases[] = rtrim(str_replace('\\', '/', (string)$this->Ini->$prop), '/');
+                }
+            }
+        }
+        $rels = array('/third/tcpdf/tcpdf.php', '/prod/third/tcpdf/tcpdf.php', '/tcpdf/tcpdf.php');
+        foreach ($bases as $base) {
+            if ($tcpdfOk) {
+                break;
+            }
+            foreach ($rels as $rel) {
+                $cand = $base . $rel;
+                $cand2 = dirname($base) . $rel;
+                foreach (array($cand, $cand2) as $fileTcpdf) {
+                    if (is_file($fileTcpdf)) {
+                        require_once $fileTcpdf;
+                        $tcpdfOk = class_exists('TCPDF', false);
+                        break 2;
+                    }
+                }
+            }
+        }
+    }
+    if (!$tcpdfOk || trim($htmlPrev) === '') {
+        http_response_code(500);
+        header('Content-Type: text/plain; charset=UTF-8');
+        echo $tcpdfOk
+            ? 'HTML del template vuoto.'
+            : 'TCPDF non disponibile in questa blank: impossibile generare l\'anteprima del template.';
+        exit;
+    }
+    $pdfPrev = new TCPDF('P', 'mm', 'A4', true, 'UTF-8', false);
+    $pdfPrev->setPrintHeader(false);
+    $pdfPrev->setPrintFooter(false);
+    if (method_exists($pdfPrev, 'AliasNbPages')) {
+        $pdfPrev->AliasNbPages();
+    }
+    $pdfPrev->SetMargins(15, 20, 15);
+    $pdfPrev->SetAutoPageBreak(true, 8);
+    if (method_exists($pdfPrev, 'setCellHeightRatio')) {
+        $pdfPrev->setCellHeightRatio(0.96);
+    }
+    if (method_exists($pdfPrev, 'setCellPaddings')) {
+        $pdfPrev->setCellPaddings(0.3, 0.15, 0.3, 0.15);
+    }
+    $pdfPrev->AddPage();
+
+    // Rettangolo iniziale, come nuovo_contratto_vettore (prima del corpo).
+    $margL = 15.0;
+    $margR = 15.0;
+    $pageW = 210.0;
+    if (method_exists($pdfPrev, 'getPageWidth')) {
+        $pageW = (float)$pdfPrev->getPageWidth();
+    }
+    $rectX = $margL;
+    $rectW = $pageW - $margL - $margR;
+    if ($rectW < 120) {
+        $rectW = 180;
+    }
+    $rectY = $pdfPrev->GetY();
+    $rectH = 14.0;
+    $pdfPrev->SetLineWidth(0.3);
+    $pdfPrev->Rect($rectX, $rectY, $rectW, $rectH);
+    $innerPad = 1.2;
+    $wLeft = $rectW * 0.47;
+    $wMid = $rectW * 0.24;
+    $gapMidRight = 4.0;
+    $wRight = $rectW - $wLeft - $wMid - $gapMidRight;
+    if ($wRight < 45) {
+        $gapMidRight = 2.5;
+        $wRight = $rectW - $wLeft - $wMid - $gapMidRight;
+    }
+    $pdfPrev->SetFont('helvetica', '', 8);
+    $pdfPrev->SetXY($rectX + $innerPad, $rectY + 1.2);
+    $pdfPrev->MultiCell($wLeft - $innerPad, 3.0, "Spazio per la data certa.\nApposizione data certa a mezzo Pec.", 0, 'L', false);
+    $pdfPrev->SetXY($rectX + $innerPad + $wLeft, $rectY + 1.2);
+    $pdfPrev->Cell($wMid - $innerPad, 3.0, 'Data', 0, 0, 'C');
+    $pdfPrev->SetXY($rectX + $innerPad + $wLeft, $rectY + 4.2);
+    $pdfPrev->Cell($wMid - $innerPad, 3.6, date('d/m/Y'), 0, 0, 'C', false);
+    $pdfPrev->SetXY($rectX + $innerPad + $wLeft + $wMid + $gapMidRight, $rectY + 1.2);
+    $pdfPrev->Cell($wRight - $innerPad, 3.0, 'Firma:', 0, 0, 'L');
+    $pdfPrev->SetXY($rectX + $innerPad + $wLeft + $wMid + $gapMidRight, $rectY + 4.2);
+    $pdfPrev->Cell($wRight - $innerPad, 3.6, '___________________________', 0, 0, 'L');
+    $nbPagesAlias = '{nb}';
+    if (method_exists($pdfPrev, 'getAliasNbPages')) {
+        $nbPagesAlias = (string)$pdfPrev->getAliasNbPages();
+    }
+    $pdfPrev->SetFont('helvetica', '', 6.8);
+    $pdfPrev->SetXY($rectX + 1.0, $rectY + $rectH - 4.0);
+    $pdfPrev->Cell($rectW - 2.0, 3.0, 'Documento unico formato da n. ' . $nbPagesAlias . ' pagine', 0, 0, 'R');
+    $pdfPrev->Ln(2.6);
+
+    $pdfPrev->SetFont('helvetica', '', 9.5);
+    $pdfPrev->writeHTML($htmlPrev, true, false, true, false, '');
+
+    // Allegati A e B: sola griglia, senza righe dati.
+    $ptToMm = 0.3527777778;
+    $marginL_A = 15.0;
+    $marginR_A = 15.0;
+    $marginTop_A = 20.0;
+    $marginBottom_A = 10.0;
+    $landW = 297.0;
+    $pdfPrev->AddPage('L', 'A4');
+    $pdfPrev->SetMargins($marginL_A, $marginTop_A, $marginR_A);
+    $pdfPrev->SetAutoPageBreak(false);
+    if (method_exists($pdfPrev, 'getPageWidth')) {
+        $landW = (float)$pdfPrev->getPageWidth();
+    }
+    $availableW = $landW - $marginL_A - $marginR_A;
+    if ($availableW <= 0) {
+        $availableW = 267.0;
+    }
+    $pdfPrev->SetXY($marginL_A, $marginTop_A);
+    $pdfPrev->SetFont('helvetica', 'B', 11);
+    $pdfPrev->Cell($availableW, 6, 'ALLEGATO "A"', 0, 1, 'L');
+    $pdfPrev->SetFont('helvetica', '', 8.5);
+    $pdfPrev->Cell(
+        $availableW,
+        7,
+        'Al contratto di trasporto n. ______/____ del __________ tra Autotrasporti Pigliacelli S.p.A. e ____________________',
+        1,
+        1,
+        'C',
+        false
+    );
+    $aColsPt = array(150, 160, 90, 165, 150, 70, 65, 70, 55, 55);
+    $aScale = $availableW / (array_sum($aColsPt) * $ptToMm);
+    $aW = array();
+    foreach ($aColsPt as $pt) {
+        $aW[] = ($pt * $ptToMm) * $aScale;
+    }
+    $aLabels = array(
+        'Carico', 'Scarico', 'Merce', 'Caricatore', 'Proprietario merce',
+        'Tariffa', 'Extra', 'Totale', "Max ore sosta\ncarico", "Max ore sosta\nscarico",
+    );
+    $hdrH_A = 10.4;
+    $pdfPrev->SetLineWidth(0.25);
+    $pdfPrev->SetFillColor(245, 245, 245);
+    $pdfPrev->SetFont('helvetica', 'B', 7.5);
+    $xHdr = $marginL_A;
+    $yHdr = $pdfPrev->GetY();
+    for ($i = 0; $i < count($aLabels); $i++) {
+        $w = (float)$aW[$i];
+        $align = ($i >= 5 && $i <= 7) ? 'R' : (($i >= 8) ? 'C' : 'L');
+        $pdfPrev->Rect($xHdr, $yHdr, $w, $hdrH_A);
+        $pdfPrev->SetXY($xHdr, $yHdr);
+        $pdfPrev->MultiCell($w, 3.2, (string)$aLabels[$i], 0, $align, true, 1);
+        $pdfPrev->SetXY($xHdr + $w, $yHdr);
+        $xHdr += $w;
+    }
+    $pdfPrev->SetXY($marginL_A, $yHdr + $hdrH_A);
+    $pdfPrev->SetFillColor(255, 255, 255);
+    $emptyRowH = 7.0;
+    $x = $marginL_A;
+    $y = $pdfPrev->GetY();
+    for ($i = 0; $i < count($aLabels); $i++) {
+        $pdfPrev->Rect($x, $y, (float)$aW[$i], $emptyRowH);
+        $x += (float)$aW[$i];
+    }
+    $pageH = method_exists($pdfPrev, 'getPageHeight') ? (float)$pdfPrev->getPageHeight() : 210.0;
+    $sigBlockH_A = 26.0;
+    $sigY_A = $pageH - $marginBottom_A - $sigBlockH_A;
+    $halfW = $availableW / 2.0;
+    $pdfPrev->SetFont('helvetica', 'B', 10);
+    $pdfPrev->SetY($sigY_A);
+    $pdfPrev->SetX($marginL_A);
+    $pdfPrev->Cell($halfW, 6, 'IL COMMITTENTE', 0, 0, 'C');
+    $pdfPrev->Cell($halfW, 6, 'IL VETTORE', 0, 1, 'C');
+    $pdfPrev->SetFont('helvetica', '', 9);
+    $pdfPrev->Cell($halfW, 6, 'Aut.ti Pigliacelli S.p.A.', 0, 0, 'C');
+    $pdfPrev->Cell($halfW, 6, '', 0, 1, 'C');
+    $pdfPrev->Cell($halfW, 8, '___________________________', 0, 0, 'C');
+    $pdfPrev->Cell($halfW, 8, '___________________________', 0, 1, 'C');
+
+    $pdfPrev->AddPage('L', 'A4');
+    $pdfPrev->SetMargins($marginL_A, $marginTop_A, $marginR_A);
+    $pdfPrev->SetAutoPageBreak(false);
+    if (method_exists($pdfPrev, 'getPageWidth')) {
+        $landW = (float)$pdfPrev->getPageWidth();
+        $availableW = $landW - $marginL_A - $marginR_A;
+    }
+    $pdfPrev->SetXY($marginL_A, $marginTop_A);
+    $pdfPrev->SetFont('helvetica', '', 8.5);
+    $pdfPrev->Cell($availableW, 5, 'Rev 1 del 13/10/2021', 0, 1, 'R');
+    $pdfPrev->SetFont('helvetica', 'B', 12);
+    $pdfPrev->Cell($availableW, 6, 'Allegato B', 0, 1, 'C');
+    $pdfPrev->SetFont('helvetica', 'B', 10);
+    $pdfPrev->Cell(
+        $availableW,
+        7,
+        'Lista Autisti e Veicoli della Società ____________________ con P. Iva n° __________',
+        1,
+        1,
+        'C',
+        false
+    );
+    $bColsPt = array(29, 68, 46, 46, 66, 65, 91, 65, 64, 79, 70, 31, 26, 25);
+    $bScale = $availableW / (array_sum($bColsPt) * $ptToMm);
+    $bW = array();
+    foreach ($bColsPt as $pt) {
+        $bW[] = ($pt * $ptToMm) * $bScale;
+    }
+    $h1 = 24.0 * $ptToMm * $bScale;
+    $h2 = 20.25 * $ptToMm * $bScale;
+    $headerH = $h1 + $h2;
+    $labelsRow1 = array(
+        'n°', 'Autista', 'Scad. Patente', 'Scad. CQC', 'Targhe Mezzi',
+        'Anno di immatricolazione', 'Telaio', 'Marca Veicolo', 'Tipo veicolo',
+        "Scadenza Carte\nCircolazione", 'Scadenza Assicurazioni',
+    );
+    $pdfPrev->SetLineWidth(0.25);
+    $pdfPrev->SetFont('helvetica', 'B', 7.5);
+    $x = $marginL_A;
+    $y = $pdfPrev->GetY();
+    for ($i = 0; $i <= 10; $i++) {
+        $pdfPrev->Rect($x, $y, (float)$bW[$i], $headerH);
+        $pdfPrev->SetXY($x, $y);
+        $pdfPrev->MultiCell((float)$bW[$i], 3.4, (string)$labelsRow1[$i], 0, 'C', false);
+        $pdfPrev->SetXY($x + (float)$bW[$i], $y);
+        $x += (float)$bW[$i];
+    }
+    $wCats = (float)$bW[11] + (float)$bW[12] + (float)$bW[13];
+    $pdfPrev->Rect($x, $y, $wCats, $h1);
+    $pdfPrev->SetXY($x, $y);
+    $pdfPrev->MultiCell($wCats, 3.4, 'Categorie trasporto rifiuti', 0, 'C', false);
+    $y2 = $y + $h1;
+    $x2 = $x;
+    $pdfPrev->Rect($x2, $y2, (float)$bW[11], $h2);
+    $pdfPrev->SetXY($x2, $y2);
+    $pdfPrev->MultiCell((float)$bW[11], 3.4, '1', 0, 'C', false);
+    $x2 += (float)$bW[11];
+    $pdfPrev->Rect($x2, $y2, (float)$bW[12], $h2);
+    $pdfPrev->SetXY($x2, $y2);
+    $pdfPrev->MultiCell((float)$bW[12], 3.4, '4', 0, 'C', false);
+    $x2 += (float)$bW[12];
+    $pdfPrev->Rect($x2, $y2, (float)$bW[13], $h2);
+    $pdfPrev->SetXY($x2, $y2);
+    $pdfPrev->MultiCell((float)$bW[13], 3.4, '5', 0, 'C', false);
+    $pdfPrev->SetY($y + $headerH);
+    $x = $marginL_A;
+    $y = $pdfPrev->GetY();
+    for ($i = 0; $i < count($bW); $i++) {
+        $pdfPrev->Rect($x, $y, (float)$bW[$i], $emptyRowH);
+        $x += (float)$bW[$i];
+    }
+    $binPrev = $pdfPrev->Output('template_firme.pdf', 'S');
+    if (!is_string($binPrev) || strncmp($binPrev, '%PDF', 4) !== 0) {
+        http_response_code(500);
+        header('Content-Type: text/plain; charset=UTF-8');
+        echo 'Anteprima PDF del template non generata.';
+        exit;
+    }
+    header('Content-Type: application/pdf');
+    header('Content-Length: ' . (string)strlen($binPrev));
+    header('Content-Disposition: inline; filename="template_' . (int)$targetId . '.pdf"');
+    header('Cache-Control: private, max-age=60');
+    echo $binPrev;
+    exit;
 }
 
 if ($mode === 'pdf') {
@@ -485,9 +893,9 @@ if ($mode === 'pdf') {
 }
 
 if ($targetId <= 0) {
-    $bpf_fail('Apri questa app con documentoId=ID oppure contrattoId=ID (dopo upload PDF).');
+    $bpf_fail('Apri questa app con documentoId, contrattoId, oppure dal pulsante firme del template.');
 }
-if ($fileRel === '' && $easygnFileId === '') {
+if ($target !== 'template' && $fileRel === '' && $easygnFileId === '') {
     $bpf_fail(
         'Nessun PDF collegato a questo record (contratti.file vuoto e easygn_file_id assente). '
         . 'Usa un contratto con PDF gia generato, oppure testa con documentoId (es. 1220).'
@@ -527,6 +935,27 @@ if ($existingJson !== '') {
     }
 }
 
+// «Salva e invia PEC» solo nel flusso contratto → invio al subvettore.
+// Sul template (e sui documenti) next_app può restare in globale dalla sessione precedente.
+$nextUrl = '';
+if ($target !== 'contratti') {
+    $nextApp = '';
+}
+if ($target === 'contratti' && $nextApp === 'send_magic_link' && (int)$targetId > 0) {
+    if ($nextSubId <= 0) {
+        sc_lookup(rsBpfNextSub, "
+            SELECT COALESCE(subvettore_id, 0)
+            FROM subvettori_contratti
+            WHERE contratto_id = " . (int)$targetId . "
+            ORDER BY id ASC
+            LIMIT 1
+        ", 'pigliacelli');
+        $nextSubId = !empty({rsBpfNextSub[0][0]}) ? (int){rsBpfNextSub[0][0]} : 0;
+    }
+    $nextUrl = '../send_magic_link/?contrattoId=' . (int)$targetId
+        . '&subvettoreId=' . (int)$nextSubId;
+}
+
 $cfg = array(
     'pdfUrl'     => $pdfUrl,
     'saveUrl'    => $saveUrl,
@@ -534,6 +963,8 @@ $cfg = array(
     'targetId'   => (int)$targetId,
     'title'      => $titleDoc !== '' ? $titleDoc : ('#' . $targetId),
     'returnApp'  => $returnApp,
+    'nextApp'    => $nextApp,
+    'nextUrl'    => $nextUrl,
     'signers'    => $signers,
     'existing'   => $existingForJs,
     'defaultMm'  => array('w' => 45.0, 'h' => 14.0),
@@ -541,6 +972,11 @@ $cfg = array(
 );
 
 $cfgJson = json_encode($cfg, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP);
+
+$hintBar = 'Clicca sul firmatario per aggiungere un riquadro; trascinalo anche sulle pagine successive';
+if ($target === 'template') {
+    $hintBar = 'NB: nel contratto finale, i dati del cliente possono spostare le firme. Se modifichi il testo di un invio, ricontrolla le posizioni delle firme.';
+}
 
 header('Content-Type: text/html; charset=UTF-8');
 header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
@@ -673,11 +1109,12 @@ body {
   </div>
   <div class="actions">
     <button type="button" class="btn btn-save" id="btnSave">Salva</button>
+    <button type="button" class="btn btn-save" id="btnContinue" style="display:none;background:#2f6f4e;">Salva e invia PEC</button>
     <button type="button" class="btn btn-exit" id="btnExit">Esci</button>
   </div>
 </div>
 <div class="err-banner" id="errBanner"></div>
-<div class="hint-bar">Clicca sul firmatario per aggiungere un riquadro; trascinalo anche sulle pagine successive</div>
+<div class="hint-bar"><?php echo $bpf_h($hintBar); ?></div>
 <div class="chips" id="chips"></div>
 <div class="viewer" id="viewer"></div>
 <div class="toast" id="toast"></div>
@@ -730,14 +1167,21 @@ window.BPF_CFG = <?php echo $cfgJson; ?>;
     });
   }
 
+  function pageMmOf(page) {
+    var pv = pageViews[page];
+    if (pv && pv.mmW > 0 && pv.mmH > 0) return { w: pv.mmW, h: pv.mmH };
+    return { w: pageMmW, h: pageMmH };
+  }
+
   function mmToCss(page, mmX, mmY, mmW, mmH) {
     var pv = pageViews[page];
     if (!pv) return { left: 0, top: 0, width: 40, height: 20 };
+    var mm = pageMmOf(page);
     return {
-      left: (mmX / pageMmW) * pv.cssW,
-      top: (mmY / pageMmH) * pv.cssH,
-      width: (mmW / pageMmW) * pv.cssW,
-      height: (mmH / pageMmH) * pv.cssH
+      left: (mmX / mm.w) * pv.cssW,
+      top: (mmY / mm.h) * pv.cssH,
+      width: (mmW / mm.w) * pv.cssW,
+      height: (mmH / mm.h) * pv.cssH
     };
   }
 
@@ -746,13 +1190,14 @@ window.BPF_CFG = <?php echo $cfgJson; ?>;
     if (!pv || !pv.cssW || !pv.cssH) {
       return { x: 0, y: 0, w: defW, h: defH };
     }
+    var mm = pageMmOf(page);
     // Niente floor 13.1mm qui: era il min EasyGN e al reload "rigonfiava" i box ristretti.
     // L'altezza minima API (37pt ≈ 13.1mm) si applica in easygn_start_wf in invio.
     return {
-      x: Math.max(0, (left / pv.cssW) * pageMmW),
-      y: Math.max(0, (top / pv.cssH) * pageMmH),
-      w: Math.max(4, (width / pv.cssW) * pageMmW),
-      h: Math.max(3, (height / pv.cssH) * pageMmH)
+      x: Math.max(0, (left / pv.cssW) * mm.w),
+      y: Math.max(0, (top / pv.cssH) * mm.h),
+      w: Math.max(4, (width / pv.cssW) * mm.w),
+      h: Math.max(3, (height / pv.cssH) * mm.h)
     };
   }
 
@@ -965,32 +1410,57 @@ window.BPF_CFG = <?php echo $cfgJson; ?>;
         h: round2(b.h)
       });
     });
-    return { version: 1, visuals: visuals };
+    return { version: 2, visuals: visuals };
   }
 
-  $('btnSave').addEventListener('click', function () {
+  function saveBoxes(thenContinue) {
     var btn = $('btnSave');
-    btn.disabled = true;
+    var btnC = $('btnContinue');
+    if (btn) btn.disabled = true;
+    if (btnC) btnC.disabled = true;
     var payload = buildPayload();
     var body = new FormData();
     body.append('sign_boxes_json', JSON.stringify(payload));
-    fetch(cfg.saveUrl, { method: 'POST', body: body, credentials: 'same-origin' })
+    return fetch(cfg.saveUrl, { method: 'POST', body: body, credentials: 'same-origin' })
       .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
       .then(function (res) {
-        btn.disabled = false;
+        if (btn) btn.disabled = false;
+        if (btnC) btnC.disabled = false;
         if (!res.ok || !res.j || !res.j.ok) {
           showErr((res.j && res.j.error) ? res.j.error : 'Salvataggio fallito');
           toast('Errore salvataggio');
-          return;
+          return false;
         }
-        toast('Coordinate salvate');
+        toast(thenContinue ? 'Coordinate salvate — avvio invio…' : 'Coordinate salvate');
+        return true;
       })
       .catch(function (e) {
-        btn.disabled = false;
+        if (btn) btn.disabled = false;
+        if (btnC) btnC.disabled = false;
         showErr(String(e));
         toast('Errore rete');
+        return false;
       });
+  }
+
+  if (cfg.nextUrl) {
+    var btnCont = $('btnContinue');
+    if (btnCont) btnCont.style.display = '';
+  }
+
+  $('btnSave').addEventListener('click', function () {
+    saveBoxes(false);
   });
+
+  var btnContinue = $('btnContinue');
+  if (btnContinue) {
+    btnContinue.addEventListener('click', function () {
+      if (!cfg.nextUrl) return;
+      saveBoxes(true).then(function (ok) {
+        if (ok) window.location.href = cfg.nextUrl;
+      });
+    });
+  }
 
   $('btnExit').addEventListener('click', function () {
     if (cfg.returnApp) {
@@ -1003,12 +1473,29 @@ window.BPF_CFG = <?php echo $cfgJson; ?>;
 
   function loadExisting() {
     var ex = cfg.existing && cfg.existing.visuals ? cfg.existing.visuals : {};
+    var legacy = !cfg.existing || !cfg.existing.version || cfg.existing.version < 2;
     var labelOf = {};
     (cfg.signers || []).forEach(function (s) { labelOf[s.role] = s.label; });
+    function place(role, box) {
+      var page = box.page || 1;
+      var drawn = box;
+      if (legacy) {
+        var mm = pageMmOf(page);
+        var portrait = Math.abs(mm.w - 210) < 2 && Math.abs(mm.h - 297) < 2;
+        if (!portrait && mm.w > 0 && mm.h > 0) {
+          drawn = {
+            page: page,
+            x: (Number(box.x) || 0) * (mm.w / 210),
+            y: (Number(box.y) || 0) * (mm.h / 297),
+            w: (Number(box.w) || 0) * (mm.w / 210),
+            h: (Number(box.h) || 0) * (mm.h / 297)
+          };
+        }
+      }
+      addBox(role, labelOf[role] || role, drawn);
+    }
     Object.keys(ex).forEach(function (role) {
-      (ex[role] || []).forEach(function (box) {
-        addBox(role, labelOf[role] || role, box);
-      });
+      (ex[role] || []).forEach(function (box) { place(role, box); });
     });
     refreshChips();
   }
@@ -1056,7 +1543,9 @@ window.BPF_CFG = <?php echo $cfgJson; ?>;
                 layer: layer,
                 stage: stage,
                 cssW: viewport.width,
-                cssH: viewport.height
+                cssH: viewport.height,
+                mmW: base.width * 25.4 / 72,
+                mmH: base.height * 25.4 / 72
               };
               return page.render({ canvasContext: canvas.getContext('2d'), viewport: viewport }).promise;
             });

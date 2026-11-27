@@ -5,6 +5,7 @@ Editor riquadri firma su PDF (N2 + N1). Codice: [`../blank_posiziona_firme_pdf`]
 ## Prerequisiti
 
 1. Applicare (dopo `SHOW COLUMNS`) [`../migration_n1_n2_call_2026_11_17.sql`](../migration_n1_n2_call_2026_11_17.sql) — colonna `sign_boxes_json` su `documenti` / `contratti`.
+   Per le firme di default del template: [`../migration_n1_template_sign_boxes.sql`](../migration_n1_template_sign_boxes.sql).
 2. Record con **file PDF** già caricato (`documenti.file` o `contratti.file`).
 
 ## Creare l’app in ScriptCase
@@ -72,6 +73,7 @@ Allineato a `EGN_SIGN` / `easygn_start_wf*` (`h` minimo ~13.1 mm = 37 pt API).
 
 - `target=documenti` → solo chip **Subvettore** (`vettore`)
 - `target=contratti` → **Vettore** + **Committente**
+- `target=template` → stesso editor, anteprima generata dall'HTML del template (dati di esempio). Lo apre il pulsante di `form_contratti_template` (sessione `bpf_open_template_id`, senza globale `templateId`). Salva su `contratti_template.sign_boxes_json`.
 
 ## Collegamenti successivi
 

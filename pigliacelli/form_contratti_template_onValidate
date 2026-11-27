@@ -1,14 +1,34 @@
 /**
  * form_contratti_template → onValidate
  * Controlli minimi sul template master HTML (N1).
+ * Se l'HTML Editor non posta il body, rilegge da DB (LONGTEXT).
  */
 
 $nome = isset({nome}) ? trim((string){nome}) : '';
 $html = isset({html_body}) ? trim((string){html_body}) : '';
+$tplId = isset({id}) ? (int){id} : 0;
 
 if ($nome === '') {
     sc_error_message('Inserire un nome per il template.');
     sc_error_exit();
+}
+
+// Editor vuoto in POST ma record già in DB con HTML → recupera da Db
+if (($html === '' || strlen($html) < 50) && $tplId > 0 && isset($this->Db) && is_object($this->Db)) {
+    $rsValHtml = $this->Db->Execute("
+        SELECT html_body
+        FROM contratti_template
+        WHERE id = " . (int)$tplId . "
+        LIMIT 1
+    ");
+    if ($rsValHtml !== false && !$rsValHtml->EOF) {
+        $htmlDb = trim((string)$rsValHtml->fields[0]);
+        $rsValHtml->Close();
+        if ($htmlDb !== '' && strlen($htmlDb) >= 50) {
+            $html = $htmlDb;
+            {html_body} = $htmlDb;
+        }
+    }
 }
 
 if ($html === '') {
@@ -16,7 +36,6 @@ if ($html === '') {
     sc_error_exit();
 }
 
-// Evita template "solo spazi / tag vuoti"
 $htmlPlain = trim(html_entity_decode(strip_tags($html), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
 if ($htmlPlain === '') {
     sc_error_message('Inserire del testo nel corpo del contratto (HTML Editor).');
@@ -27,3 +46,35 @@ if (strlen($nome) > 150) {
     sc_error_message('Il nome del template e\' troppo lungo (max 150).');
     sc_error_exit();
 }
+
+// Testo cambiato ⇒ le firme di default non sono piu' allineate al PDF.
+if (session_status() !== PHP_SESSION_ACTIVE) {
+    @session_start();
+}
+$tplHtmlChanged = '0';
+if ($tplId > 0 && isset($this->Db) && is_object($this->Db)) {
+    $rsTplOld = $this->Db->Execute("
+        SELECT html_body
+        FROM contratti_template
+        WHERE id = " . (int)$tplId . "
+        LIMIT 1
+    ");
+    if ($rsTplOld !== false && !$rsTplOld->EOF) {
+        $htmlOld = '';
+        if (isset($rsTplOld->fields[0]) && (string)$rsTplOld->fields[0] !== '') {
+            $htmlOld = (string)$rsTplOld->fields[0];
+        } elseif (isset($rsTplOld->fields['html_body'])) {
+            $htmlOld = (string)$rsTplOld->fields['html_body'];
+        }
+        $rsTplOld->Close();
+        $normTpl = function ($raw) {
+            $plain = html_entity_decode(strip_tags((string)$raw), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+            $plain = preg_replace('/\s+/u', ' ', $plain);
+            return trim((string)$plain);
+        };
+        if ($normTpl($htmlOld) !== '' && $normTpl($htmlOld) !== $normTpl($html)) {
+            $tplHtmlChanged = '1';
+        }
+    }
+}
+$_SESSION['tpl_html_changed_' . (int)$tplId] = $tplHtmlChanged;
