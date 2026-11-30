@@ -45,18 +45,18 @@ I file `form_documenti_v2_*` nel repo sono la **sorgente da incollare** nell’a
 
 | modalita | Stato con PDF | Extra |
 |----------|---------------|--------|
-| upload | 1 → 2 (come oggi) + mail/correzione | — |
-| visione | 4 → 6 (presa visione) | btn presa visione |
-| firma | 5 → 7 (webhook) oppure 5 → 8 (rifiuto, definitivo) | blank riquadri + btn posiziona |
+| upload | 1 → 2 (come oggi) + mail/correzione | mail e notifica al subvettore in inserimento |
+| visione | 4 → 6 (presa visione) | come upload: mail e notifica al subvettore in inserimento |
+| firma | 5 → 7 (webhook) oppure 5 → 8 (rifiuto, definitivo) | come upload: mail e notifica al subvettore in inserimento, poi blank riquadri |
 
 ## Dipendenze
 
 - `migration_n2_documenti_modalita.sql`
 - `migration_n2_stati_documento.sql` (`stato_documenti` 4–7)
 - `migration_n2_stato_firma_rifiutata.sql` (`stato_documenti` 8)
-- `blank_posiziona_firme_pdf` **pubblicato** (aperto solo dal bottone «Posiziona firme», non in auto dopo Salva)
+- `blank_posiziona_firme_pdf` **pubblicato**. Dopo Salva, se modalità firma e i riquadri sono ancora vuoti, onAfterInsert/onAfterUpdate aprono il blank (`return_app=form_documenti`). Visione e upload non aprono il blank.
 - `web_hook_firma` con ramo `modalita=firma` → stato 7
 
 ### 404 dopo Salva
 Se dopo save compare “Not Found”: di solito `sc_redir` verso un’app non deployata.  
-La v2 **non** fa più redirect automatico al blank; usa il pulsante dopo aver pubblicato `blank_posiziona_firme_pdf`.
+Dopo Salva in modalità firma, senza riquadri, il form apre `blank_posiziona_firme_pdf`. Se compare “Not Found”, il blank non è pubblicato.

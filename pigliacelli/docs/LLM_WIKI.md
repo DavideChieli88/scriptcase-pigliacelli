@@ -105,6 +105,7 @@ credenziali → login group 2, wizard_complete=0
 - UI: `is_readonly=0` caricare / `=1` visionare
 - **N1/N2 call 17/11:** `n1_n2_app_inventory_2026-11-17.md` + `migration_n1_n2_call_2026_11_17.sql` (`origine`/`modalita`/`sign_boxes_json`, `contratti_template`)
 - **Firma rifiutata:** `stato_documenti` id 8 (`migration_n2_stato_firma_rifiutata.sql`). EasyGN refused/rejected/declined → 8, PDF conservato. Stato definitivo: niente nuova firma. Dettaglio: `n2_stati_documento.md`
+- **form_documenti** modalità firma: dopo Salva, se `sign_boxes_json` è vuoto, onAfterInsert/onAfterUpdate aprono `blank_posiziona_firme_pdf` (`return_app=form_documenti`). Visione e upload restano sul form. In inserimento, visione e firma mandano al subvettore la stessa mail e notifica dell'upload (testo: visionare / firmare).
 - **Firme default template:** `migration_n1_template_sign_boxes.sql` → `contratti_template.sign_boxes_json`. Pulsante `form_contratti_template_btn_posiziona_firme`. Copia sul contratto; azzerate sull'invio se il testo cambia (`form_contratto_html_preinvio` onAfterUpdate)
 - **EasyGN contratto:** `easygn_start_wf` e `easygn_start_wf_auto` usano prima `contratti.sign_boxes_json` (editor pre-invio). Il Subject `EGN_SIGN` del PDF resta solo se quella colonna è vuota. L'editor e l'invio misurano ogni pagina del PDF (allegato A/B orizzontale 297×210). I riquadri salvati prima (version 1, tutto misurato come A4 verticale) vengono ricalibrati sulle pagine orizzontali.
 
@@ -157,4 +158,4 @@ Rif. ufficiali: [Events](https://www.scriptcase.net/docs/en_us/v9/manual/06-appl
 
 Quando chiudi un task rilevante: aggiorna la sezione interessata + data in coda. Non duplicare interi briefing: linka il file fonte.
 
-*Ultimo aggiornamento: 2026-11-27. Documenti: stato 8 Firma rifiutata, definitivo.*
+*Ultimo aggiornamento: 2026-11-30. form_documenti: dopo Salva in modalità firma apre il posizionamento firme.*

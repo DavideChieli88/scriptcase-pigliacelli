@@ -336,9 +336,8 @@ if ($v2DocId > 0 && ($v2Mod === 'visione' || $v2Mod === 'firma')) {
         ", 'pigliacelli');
     }
     sc_commit_trans('pigliacelli');
-    // Niente sc_redir automatico (404 se blank/form non pubblicati).
     if ($v2Mod === 'firma' && $v2File !== '' && $v2Boxes === '') {
-        sc_alert('Salvato. Usa «Posiziona firme» per i riquadri sul PDF.');
+        sc_redir('blank_posiziona_firme_pdf', documentoId=$v2DocId; return_app=$v2Return);
     }
     return;
 }
