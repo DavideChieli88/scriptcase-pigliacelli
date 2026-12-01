@@ -98,7 +98,7 @@ if ($fromFirma) {
                 d.updated_at = NOW()
             WHERE d.id = $didRet
               AND d.subvettore_id = $subId
-              AND LOWER(td.nome) LIKE '%dichiaraz%'
+              AND (td.codice = 'dichiarazione' OR LEFT(COALESCE(td.codice, ''), 14) = 'dichiarazione_' OR ((td.codice IS NULL OR td.codice = '') AND LOWER(td.nome) LIKE '%dichiaraz%'))
               AND (d.firmato_il IS NULL OR d.firmato_il = '0000-00-00 00:00:00')
         ", 'pigliacelli');
         sc_exec_sql("
@@ -108,7 +108,7 @@ if ($fromFirma) {
                 d.updated_at = NOW()
             WHERE d.id = $didRet
               AND d.subvettore_id = $subId
-              AND LOWER(td.nome) LIKE '%dichiaraz%'
+              AND (td.codice = 'dichiarazione' OR LEFT(COALESCE(td.codice, ''), 14) = 'dichiarazione_' OR ((td.codice IS NULL OR td.codice = '') AND LOWER(td.nome) LIKE '%dichiaraz%'))
               AND (d.data_scadenza IS NULL OR d.data_scadenza = '0000-00-00')
               AND d.firmato_il IS NOT NULL
               AND d.firmato_il <> '0000-00-00 00:00:00'
@@ -156,7 +156,7 @@ if (!function_exists('dic_grid_sync_firmato_easygn')) {
             INNER JOIN subvettori_dichiarazioni sd ON sd.documento_id = d.id
             WHERE d.subvettore_id = $subvettore_id
               AND sd.subvettore_id = $subvettore_id
-              AND LOWER(td.nome) LIKE '%dichiaraz%'
+              AND (td.codice = 'dichiarazione' OR LEFT(COALESCE(td.codice, ''), 14) = 'dichiarazione_' OR ((td.codice IS NULL OR td.codice = '') AND LOWER(td.nome) LIKE '%dichiaraz%'))
               AND LOWER(TRIM(COALESCE(sd.stato, ''))) = 'compilata'
               AND (d.firmato_il IS NULL OR d.firmato_il = '0000-00-00 00:00:00')
               AND d.easygn_workflow_id IS NOT NULL

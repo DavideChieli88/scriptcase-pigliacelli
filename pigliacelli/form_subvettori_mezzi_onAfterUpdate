@@ -37,24 +37,26 @@ if (!function_exists('anga_rentri_sync_slots')) {
         }
 
         $slots = array(
-            array('Autorizzazione ANGA Cat.1', '', $need1),
-            array('Ricevuta pagamento ANGA Cat.1', '', $need1),
-            array('Autorizzazione ANGA Cat.4', '', $need4),
-            array('Ricevuta pagamento ANGA Cat.4', '', $need4),
-            array('Autorizzazione ANGA Cat.5', '', $need5),
-            array('Ricevuta pagamento ANGA Cat.5', '', $need5),
-            array('Iscrizione RENTRI', 'Iscrizione RENTRI Cat.1', $needR),
-            array('Ricevuta pagamento RENTRI', 'Ricevuta pagamento RENTRI Cat.1', $needR),
+            array('Autorizzazione ANGA Cat.1', '', $need1, 'anga_auth_cat1'),
+            array('Ricevuta pagamento ANGA Cat.1', '', $need1, 'anga_ricevuta_cat1'),
+            array('Autorizzazione ANGA Cat.4', '', $need4, 'anga_auth_cat4'),
+            array('Ricevuta pagamento ANGA Cat.4', '', $need4, 'anga_ricevuta_cat4'),
+            array('Autorizzazione ANGA Cat.5', '', $need5, 'anga_auth_cat5'),
+            array('Ricevuta pagamento ANGA Cat.5', '', $need5, 'anga_ricevuta_cat5'),
+            array('Iscrizione RENTRI', 'Iscrizione RENTRI Cat.1', $needR, 'rentri_iscrizione'),
+            array('Ricevuta pagamento RENTRI', 'Ricevuta pagamento RENTRI Cat.1', $needR, 'rentri_ricevuta'),
         );
 
         $loginSql = str_replace("'", "''", trim((string)[usr_login]));
 
         foreach ($slots as $slot) {
             $nomeSql = str_replace("'", "''", $slot[0]);
+            $codiceSql = isset($slot[3]) ? str_replace("'", "''", (string)$slot[3]) : '';
             sc_lookup(rsAngaSyncTipo, "
                 SELECT id FROM tipi_documento
-                WHERE LOWER(TRIM(nome)) = LOWER(TRIM('$nomeSql'))
-                ORDER BY id ASC
+                WHERE ('$codiceSql' <> '' AND codice = '$codiceSql')
+                   OR ((codice IS NULL OR codice = '') AND LOWER(TRIM(nome)) = LOWER(TRIM('$nomeSql')))
+                ORDER BY (codice = '$codiceSql') DESC, id ASC
                 LIMIT 1
             ", 'pigliacelli');
             $canonId = (isset({rsAngaSyncTipo[0][0]}) && (int){rsAngaSyncTipo[0][0]} > 0)
@@ -87,7 +89,9 @@ if (!function_exists('anga_rentri_sync_slots')) {
             $tipoId = ($canonId > 0) ? $canonId : $fallId;
             $idList = implode(',', $ids);
             $need = (int)$slot[2];
-            $isRicAnga = (stripos($slot[0], 'Ricevuta pagamento ANGA') === 0);
+            $codiceSlot = isset($slot[3]) ? (string)$slot[3] : '';
+            $isRicAnga = (strpos($codiceSlot, 'anga_ricevuta_') === 0)
+                || ($codiceSlot === '' && stripos($slot[0], 'Ricevuta pagamento ANGA') === 0);
 
             if ($need === 1) {
                 sc_exec_sql("

@@ -25,7 +25,7 @@ sc_lookup(rsDicApri, "
       AND sd.subvettore_id = $subId
       AND d.id = $documentoId
       AND d.subvettore_id = $subId
-      AND LOWER(td.nome) LIKE '%dichiaraz%'
+      AND (td.codice = 'dichiarazione' OR LEFT(COALESCE(td.codice, ''), 14) = 'dichiarazione_' OR ((td.codice IS NULL OR td.codice = '') AND LOWER(td.nome) LIKE '%dichiaraz%'))
       AND (
           LOWER(TRIM(COALESCE(sd.stato, ''))) = 'firmata'
           OR (

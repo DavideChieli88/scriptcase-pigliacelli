@@ -50,6 +50,14 @@
       $_SESSION = array();
   }
 
+  // ajax=status è chiamato ogni secondo dall'anteprima. Senza questo resta
+  // in coda il report che deve scrivere il PDF (stessa sessione PHP).
+  if (isset($_GET['ajax']) && trim((string)$_GET['ajax']) !== '') {
+      if (function_exists('session_status') && session_status() === PHP_SESSION_ACTIVE) {
+          session_write_close();
+      }
+  }
+
   $isAdminFlow = false;
   $adminFlowReason = '';
   if ($flowMode === 'admin') {

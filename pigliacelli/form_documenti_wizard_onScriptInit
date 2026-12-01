@@ -113,8 +113,16 @@ if (!$wizIsInline && (int)[subvettoreId] > 0) {
         SET d.data_scadenza = '$scad0430'
         WHERE d.subvettore_id = $subFix
           AND (
-                LOWER(TRIM(t.nome)) LIKE 'ricevuta pagamento anga%'
-             OR LOWER(TRIM(t.nome)) LIKE 'ricevuta pagamento rentri%'
+                LEFT(COALESCE(t.codice, ''), 14) = 'anga_ricevuta_'
+             OR t.codice = 'rentri_ricevuta'
+             OR LEFT(COALESCE(t.codice, ''), 16) = 'rentri_ricevuta_'
+             OR (
+                    (t.codice IS NULL OR t.codice = '')
+                AND (
+                        LOWER(TRIM(t.nome)) LIKE 'ricevuta pagamento anga%'
+                     OR LOWER(TRIM(t.nome)) LIKE 'ricevuta pagamento rentri%'
+                    )
+                )
           )
           $whereVuota
     ", 'pigliacelli');
@@ -123,9 +131,16 @@ if (!$wizIsInline && (int)[subvettoreId] > 0) {
         INNER JOIN tipi_documento t ON t.id = d.tipo_documento_id
         SET d.data_scadenza = '$scad0131'
         WHERE d.subvettore_id = $subFix
-          AND LOWER(TRIM(t.nome)) LIKE '%ricevuta%'
-          AND LOWER(TRIM(t.nome)) LIKE '%albo%'
-          AND LOWER(TRIM(t.nome)) LIKE '%conto terzi%'
+          AND (
+                t.codice = 'albo_ricevuta'
+             OR LEFT(COALESCE(t.codice, ''), 14) = 'albo_ricevuta_'
+             OR (
+                    (t.codice IS NULL OR t.codice = '')
+                AND LOWER(TRIM(t.nome)) LIKE '%ricevuta%'
+                AND LOWER(TRIM(t.nome)) LIKE '%albo%'
+                AND LOWER(TRIM(t.nome)) LIKE '%conto terzi%'
+                )
+          )
           $whereVuota
     ", 'pigliacelli');
     try {

@@ -41,7 +41,7 @@ $loginSql = str_replace("'", "''", $login);
 $tipoCqc = 0;
 sc_lookup(rsTipoCqcI, "
     SELECT id FROM tipi_documento
-    WHERE LOWER(TRIM(nome)) = LOWER(TRIM('CQC autisti (fronte/retro)'))
+    WHERE (codice = 'cqc_autisti' OR ((codice IS NULL OR codice = '') AND LOWER(TRIM(nome)) = 'cqc autisti (fronte/retro)'))
     LIMIT 1
 ", 'pigliacelli');
 $tipoCqc = !empty({rsTipoCqcI[0][0]}) ? (int){rsTipoCqcI[0][0]} : 0;

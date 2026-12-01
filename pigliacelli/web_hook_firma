@@ -1527,7 +1527,7 @@ function webhook_update_documento_firmato_il($documentoId)
         SET d.firmato_il = NOW(),
             d.stato_documento_id = $statoDopoFirma,
             d.data_scadenza = IF(
-                LOWER(td.nome) LIKE '%dichiaraz%'
+                (td.codice = 'dichiarazione' OR LEFT(COALESCE(td.codice, ''), 14) = 'dichiarazione_' OR ((td.codice IS NULL OR td.codice = '') AND LOWER(td.nome) LIKE '%dichiaraz%'))
                 AND (d.data_scadenza IS NULL OR d.data_scadenza = '0000-00-00'),
                 DATE_ADD(DATE(NOW()), INTERVAL 1 YEAR),
                 d.data_scadenza
@@ -1558,7 +1558,7 @@ function webhook_update_documento_firmato_il($documentoId)
         SET d.data_scadenza = DATE_ADD(DATE(d.firmato_il), INTERVAL 1 YEAR),
             d.updated_at = NOW()
         WHERE d.id = $documentoId
-          AND LOWER(td.nome) LIKE '%dichiaraz%'
+          AND (td.codice = 'dichiarazione' OR LEFT(COALESCE(td.codice, ''), 14) = 'dichiarazione_' OR ((td.codice IS NULL OR td.codice = '') AND LOWER(td.nome) LIKE '%dichiaraz%'))
           AND (d.data_scadenza IS NULL OR d.data_scadenza = '0000-00-00')
           AND d.firmato_il IS NOT NULL
           AND d.firmato_il <> '0000-00-00 00:00:00'
@@ -1576,7 +1576,7 @@ function webhook_update_documento_firmato_il($documentoId)
         INNER JOIN documenti d ON d.subvettore_id = sd.subvettore_id
         INNER JOIN tipi_documento td ON td.id = d.tipo_documento_id
         WHERE d.id = $documentoId
-          AND LOWER(td.nome) LIKE '%dichiaraz%'
+          AND (td.codice = 'dichiarazione' OR LEFT(COALESCE(td.codice, ''), 14) = 'dichiarazione_' OR ((td.codice IS NULL OR td.codice = '') AND LOWER(td.nome) LIKE '%dichiaraz%'))
           AND sd.stato = 'compilata'
           AND (sd.documento_id IS NULL OR sd.documento_id = 0)
         ORDER BY sd.anno DESC, sd.id DESC

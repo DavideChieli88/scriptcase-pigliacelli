@@ -164,15 +164,23 @@ if ($soloLettura) {
 if (!$soloLettura && (int)$group_id === 2) {
     $tipoFix = isset({tipo_documento_id}) ? (int){tipo_documento_id} : 0;
     $nomeFix = '';
+    $codiceFix = '';
     if ($tipoFix > 0) {
         sc_lookup(rsDocFixInit, "
-            SELECT COALESCE(nome, '') FROM tipi_documento WHERE id = $tipoFix LIMIT 1
+            SELECT COALESCE(codice, ''), COALESCE(nome, '') FROM tipi_documento WHERE id = $tipoFix LIMIT 1
         ", 'pigliacelli');
-        $nomeFix = !empty({rsDocFixInit[0][0]}) ? trim((string){rsDocFixInit[0][0]}) : '';
+        $codiceFix = !empty({rsDocFixInit[0][0]}) ? strtolower(trim((string){rsDocFixInit[0][0]})) : '';
+        $nomeFix = !empty({rsDocFixInit[0][1]}) ? trim((string){rsDocFixInit[0][1]}) : '';
     }
     $nFix = strtolower($nomeFix);
     $mdFix = '';
-    if ($nFix !== '') {
+    if ($codiceFix !== '') {
+        if (strpos($codiceFix, 'anga_ricevuta_') === 0 || strpos($codiceFix, 'rentri_ricevuta') === 0) {
+            $mdFix = '04-30';
+        } elseif (strpos($codiceFix, 'albo_ricevuta') === 0) {
+            $mdFix = '01-31';
+        }
+    } elseif ($nFix !== '') {
         if (strpos($nFix, 'ricevuta pagamento anga') === 0 || strpos($nFix, 'ricevuta pagamento rentri') === 0) {
             $mdFix = '04-30';
         } elseif (

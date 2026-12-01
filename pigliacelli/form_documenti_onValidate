@@ -12,15 +12,23 @@ $scadReadonlyFissa = false;
 if ($groupId === 2) {
     $tipoFixVal = isset({tipo_documento_id}) ? (int){tipo_documento_id} : 0;
     $nomeFixVal = '';
+    $codiceFixVal = '';
     if ($tipoFixVal > 0) {
         sc_lookup(rsDocFixVal, "
-            SELECT COALESCE(nome, '') FROM tipi_documento WHERE id = $tipoFixVal LIMIT 1
+            SELECT COALESCE(codice, ''), COALESCE(nome, '') FROM tipi_documento WHERE id = $tipoFixVal LIMIT 1
         ", 'pigliacelli');
-        $nomeFixVal = !empty({rsDocFixVal[0][0]}) ? trim((string){rsDocFixVal[0][0]}) : '';
+        $codiceFixVal = !empty({rsDocFixVal[0][0]}) ? strtolower(trim((string){rsDocFixVal[0][0]})) : '';
+        $nomeFixVal = !empty({rsDocFixVal[0][1]}) ? trim((string){rsDocFixVal[0][1]}) : '';
     }
     $nFixVal = strtolower($nomeFixVal);
     $mdFixVal = '';
-    if ($nFixVal !== '') {
+    if ($codiceFixVal !== '') {
+        if (strpos($codiceFixVal, 'anga_ricevuta_') === 0 || strpos($codiceFixVal, 'rentri_ricevuta') === 0) {
+            $mdFixVal = '04-30';
+        } elseif (strpos($codiceFixVal, 'albo_ricevuta') === 0) {
+            $mdFixVal = '01-31';
+        }
+    } elseif ($nFixVal !== '') {
         if (strpos($nFixVal, 'ricevuta pagamento anga') === 0 || strpos($nFixVal, 'ricevuta pagamento rentri') === 0) {
             $mdFixVal = '04-30';
         } elseif (

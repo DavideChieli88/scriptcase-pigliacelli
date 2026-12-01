@@ -110,7 +110,8 @@ sc_lookup(rsEgDoc, "
         COALESCE(td.is_readonly, 0),
         COALESCE(d.easygn_sign_link, ''),
         LOWER(TRIM(COALESCE(d.modalita, ''))),
-        TRIM(COALESCE(d.sign_boxes_json, ''))
+        TRIM(COALESCE(d.sign_boxes_json, '')),
+        COALESCE(td.codice, '')
     FROM documenti d
     INNER JOIN tipi_documento td ON td.id = d.tipo_documento_id
     WHERE d.id = $documentoId
@@ -164,6 +165,7 @@ if (!$isVerde && !$isN2Firma) {
 $docFile = trim((string){rsEgDoc[0][2]});
 $firmatoIl = trim((string){rsEgDoc[0][3]});
 $docNome = trim((string){rsEgDoc[0][4]});
+$docCodice = strtolower(trim((string){rsEgDoc[0][9]}));
 $existingLinkJson = trim((string){rsEgDoc[0][6]});
 if ($isN2Firma && $docFile === '') {
     $fail('Documento N2 senza PDF caricato');
@@ -196,7 +198,7 @@ if ($firmatoIl !== '' && $firmatoIl !== '0000-00-00 00:00:00') {
 
 // Dichiarazioni: il PDF cambia dopo la compilazione. Un link EasyGN già salvato
 // riaprirebbe il file della prima firma (spesso il template vuoto).
-$isDichiarazioni = (stripos($docNome, 'dichiaraz') !== false);
+$isDichiarazioni = (($docCodice === 'dichiarazione' || strpos($docCodice, 'dichiarazione_') === 0 || ($docCodice === '' && stripos($docNome, 'dichiaraz') !== false)));
 
 // Se esiste già un link di firma salvato, riapri quello (come easygn_start_wf_auto)
 if ($existingLinkJson !== '' && !$isDichiarazioni) {
@@ -326,7 +328,7 @@ if ($baseDir === '') {
 }
 $log('pdf baseDir=' . $baseDir);
 
-$goGenerate = function () use ($documentoId, $subvettoreId, $log, $docNome, $fail, $baseDir, $docFile) {
+$goGenerate = function () use ($documentoId, $subvettoreId, $log, $docNome, $docCodice, $fail, $baseDir, $docFile) {
     $fromGenerate = (
         (isset($_GET['from_generate']) && (int)$_GET['from_generate'] === 1)
     );
@@ -513,7 +515,7 @@ if ($pdfB64 === '' && $docFile !== '') {
                 }
                 if ($pdfPath === '') {
                     $log('pdf NOT readable tried=' . implode(' | ', $tryPaths));
-                    if (stripos($docNome, 'dichiaraz') !== false) {
+                    if (($docCodice === 'dichiarazione' || strpos($docCodice, 'dichiarazione_') === 0 || ($docCodice === '' && stripos($docNome, 'dichiaraz') !== false))) {
                         $goGenerate();
                     }
                     $fail("PDF non leggibile su disco.\nAtteso: " . $tryPaths[0]
@@ -541,7 +543,7 @@ if ($pdfB64 === '' && $docFile !== '') {
 
 if ($pdfB64 === '') {
     $log('pdf vuoto in documenti.file');
-    if (stripos($docNome, 'dichiaraz') !== false) {
+    if (($docCodice === 'dichiarazione' || strpos($docCodice, 'dichiarazione_') === 0 || ($docCodice === '' && stripos($docNome, 'dichiaraz') !== false))) {
         $goGenerate();
     }
     $fail('PDF non presente in documenti.file per documento ' . $documentoId

@@ -147,7 +147,7 @@ sc_exec_sql("
     INSERT INTO documenti (tipo_documento_id, subvettore_id, login, stato_documento_id, file)
     SELECT td.id, $subId, '$loginInsSql', 1,
         CASE
-            WHEN LOWER(COALESCE(td.nome, '')) LIKE '%dichiaraz%' THEN NULL
+            WHEN (td.codice = 'dichiarazione' OR LEFT(COALESCE(td.codice, ''), 14) = 'dichiarazione_' OR ((td.codice IS NULL OR td.codice = '') AND LOWER(COALESCE(td.nome, '')) LIKE '%dichiaraz%')) THEN NULL
             ELSE '$phSql'
         END
     FROM tipi_documento td

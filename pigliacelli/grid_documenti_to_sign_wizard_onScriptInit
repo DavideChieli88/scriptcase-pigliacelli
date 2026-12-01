@@ -62,7 +62,7 @@ if (!function_exists('wiz_verdi_ensure_documenti')) {
         sc_exec_sql("
             INSERT INTO documenti (tipo_documento_id, subvettore_id, login, stato_documento_id, file)
             SELECT td.id, $subvettore_id, '$loginSql', 1,
-                CASE WHEN LOWER(COALESCE(td.nome, '')) LIKE '%dichiaraz%' THEN NULL ELSE '$phSql' END
+                CASE WHEN (td.codice = 'dichiarazione' OR LEFT(COALESCE(td.codice, ''), 14) = 'dichiarazione_' OR ((td.codice IS NULL OR td.codice = '') AND LOWER(COALESCE(td.nome, '')) LIKE '%dichiaraz%')) THEN NULL ELSE '$phSql' END
             FROM tipi_documento td
             WHERE COALESCE(td.is_readonly, 0) = 1
               AND NOT EXISTS (
@@ -82,7 +82,7 @@ if (!function_exists('wiz_verdi_ensure_documenti')) {
               AND (d.subvettore_autista_id IS NULL OR d.subvettore_autista_id = 0)
               AND (d.subvettore_mezzo_id IS NULL OR d.subvettore_mezzo_id = 0)
               AND (d.file IS NULL OR TRIM(d.file) = '')
-              AND LOWER(COALESCE(td.nome, '')) NOT LIKE '%dichiaraz%'
+              AND NOT (td.codice = 'dichiarazione' OR LEFT(COALESCE(td.codice, ''), 14) = 'dichiarazione_' OR ((td.codice IS NULL OR td.codice = '') AND LOWER(COALESCE(td.nome, '')) LIKE '%dichiaraz%'))
         ", 'pigliacelli');
         return 1;
     }
@@ -191,7 +191,7 @@ if (isset($_GET['from']) && strtolower(trim((string)$_GET['from'])) === 'firma')
             SET d.firmato_il = NOW(),
                 d.stato_documento_id = 2,
                 d.data_scadenza = IF(
-                    LOWER(td.nome) LIKE '%dichiaraz%'
+                    (td.codice = 'dichiarazione' OR LEFT(COALESCE(td.codice, ''), 14) = 'dichiarazione_' OR ((td.codice IS NULL OR td.codice = '') AND LOWER(td.nome) LIKE '%dichiaraz%'))
                     AND (d.data_scadenza IS NULL OR d.data_scadenza = '0000-00-00'),
                     DATE_ADD(DATE(NOW()), INTERVAL 1 YEAR),
                     d.data_scadenza
@@ -208,7 +208,7 @@ if (isset($_GET['from']) && strtolower(trim((string)$_GET['from'])) === 'firma')
                 d.updated_at = NOW()
             WHERE d.id = $didRet
               AND d.subvettore_id = $subId
-              AND LOWER(td.nome) LIKE '%dichiaraz%'
+              AND (td.codice = 'dichiarazione' OR LEFT(COALESCE(td.codice, ''), 14) = 'dichiarazione_' OR ((td.codice IS NULL OR td.codice = '') AND LOWER(td.nome) LIKE '%dichiaraz%'))
               AND (d.data_scadenza IS NULL OR d.data_scadenza = '0000-00-00')
               AND d.firmato_il IS NOT NULL
               AND d.firmato_il <> '0000-00-00 00:00:00'
@@ -228,7 +228,7 @@ if (isset($_GET['from']) && strtolower(trim((string)$_GET['from'])) === 'firma')
             INNER JOIN tipi_documento td ON td.id = d.tipo_documento_id
             WHERE d.id = $didRet
               AND d.subvettore_id = $subId
-              AND LOWER(td.nome) LIKE '%dichiaraz%'
+              AND (td.codice = 'dichiarazione' OR LEFT(COALESCE(td.codice, ''), 14) = 'dichiarazione_' OR ((td.codice IS NULL OR td.codice = '') AND LOWER(td.nome) LIKE '%dichiaraz%'))
               AND sd.stato = 'compilata'
               AND (sd.documento_id IS NULL OR sd.documento_id = 0)
             ORDER BY sd.anno DESC, sd.id DESC
@@ -368,7 +368,7 @@ if (!function_exists('wiz_verdi_sync_firmato_easygn')) {
                     SET d.firmato_il = NOW(),
                         d.stato_documento_id = 2,
                         d.data_scadenza = IF(
-                            LOWER(td.nome) LIKE '%dichiaraz%'
+                            (td.codice = 'dichiarazione' OR LEFT(COALESCE(td.codice, ''), 14) = 'dichiarazione_' OR ((td.codice IS NULL OR td.codice = '') AND LOWER(td.nome) LIKE '%dichiaraz%'))
                             AND (d.data_scadenza IS NULL OR d.data_scadenza = '0000-00-00'),
                             DATE_ADD(DATE(NOW()), INTERVAL 1 YEAR),
                             d.data_scadenza
@@ -385,7 +385,7 @@ if (!function_exists('wiz_verdi_sync_firmato_easygn')) {
                         d.updated_at = NOW()
                     WHERE d.id = $docId
                       AND d.subvettore_id = $subvettore_id
-                      AND LOWER(td.nome) LIKE '%dichiaraz%'
+                      AND (td.codice = 'dichiarazione' OR LEFT(COALESCE(td.codice, ''), 14) = 'dichiarazione_' OR ((td.codice IS NULL OR td.codice = '') AND LOWER(td.nome) LIKE '%dichiaraz%'))
                       AND (d.data_scadenza IS NULL OR d.data_scadenza = '0000-00-00')
                       AND d.firmato_il IS NOT NULL
                       AND d.firmato_il <> '0000-00-00 00:00:00'
@@ -405,7 +405,7 @@ if (!function_exists('wiz_verdi_sync_firmato_easygn')) {
                     INNER JOIN tipi_documento td ON td.id = d.tipo_documento_id
                     WHERE d.id = $docId
                       AND d.subvettore_id = $subvettore_id
-                      AND LOWER(td.nome) LIKE '%dichiaraz%'
+                      AND (td.codice = 'dichiarazione' OR LEFT(COALESCE(td.codice, ''), 14) = 'dichiarazione_' OR ((td.codice IS NULL OR td.codice = '') AND LOWER(td.nome) LIKE '%dichiaraz%'))
                       AND sd.stato = 'compilata'
                       AND (sd.documento_id IS NULL OR sd.documento_id = 0)
                     ORDER BY sd.anno DESC, sd.id DESC

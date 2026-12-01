@@ -290,6 +290,11 @@ if (!isset($_SESSION) || !is_array($_SESSION)) {
 }
 $_SESSION['pdf_auto_save'] = 'S';
 $_SESSION['pdf_redirect_after'] = '';
+// La sessione va rilasciata prima dell'iframe: altrimenti il report resta in coda
+// dietro questa richiesta e il pulsante Firma non si abilita al primo caricamento.
+if (function_exists('session_status') && session_status() === PHP_SESSION_ACTIVE) {
+    session_write_close();
+}
 
 $pdfUrl = '../' . $pdfApp . '/index.php?nmgp_parms=' . rawurlencode($parms)
     . '&subvector=' . (int)$subvettoreId
@@ -372,6 +377,13 @@ echo '<div id="ml-review-shell" style="position:fixed;inset:0;z-index:99990;over
     . '<div class="ml-review-bar" style="display:flex;gap:12px;flex-wrap:wrap;justify-content:center;margin:16px 0 0;">'
     . $btnsHtml
     . '</div></div></div>';
+if (function_exists('ob_get_level')) {
+    $mlReviewFlushLevel = ob_get_level();
+    for ($mlReviewFlushI = 0; $mlReviewFlushI < $mlReviewFlushLevel; $mlReviewFlushI++) {
+        @ob_flush();
+    }
+}
+@flush();
 sc_ajax_javascript('mlReviewConfirmInit');
 
 

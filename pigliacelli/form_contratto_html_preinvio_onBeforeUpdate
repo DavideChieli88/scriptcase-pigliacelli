@@ -1,0 +1,13 @@
+/**
+ * form_contratto_html_preinvio → onBeforeUpdate
+ *
+ * onValidate fa sc_lookup (e a volte UPDATE) con autocommit=0:
+ * la transazione resta aperta e nm_acessa_banco → BeginTrans
+ * va in fatal "There is already an active transaction".
+ *
+ * COMMIT qui, subito prima del salvataggio Scriptcase.
+ * Non usare sc_commit_trans: con PDO (PHP 8.2) lascia la connessione in tx.
+ */
+
+sc_exec_sql('COMMIT');
+sc_exec_sql('COMMIT', 'pigliacelli');

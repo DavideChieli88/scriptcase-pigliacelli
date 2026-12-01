@@ -25,15 +25,23 @@ $grpScadBu = !empty({rsScadGrpBu[0][0]}) ? (int){rsScadGrpBu[0][0]} : 0;
 if ($grpScadBu === 2) {
     $tipoScadBu = isset({tipo_documento_id}) ? (int){tipo_documento_id} : 0;
     $nomeScadBu = '';
+    $codiceScadBu = '';
     if ($tipoScadBu > 0) {
         sc_lookup(rsScadNomeBu, "
-            SELECT COALESCE(nome, '') FROM tipi_documento WHERE id = $tipoScadBu LIMIT 1
+            SELECT COALESCE(codice, ''), COALESCE(nome, '') FROM tipi_documento WHERE id = $tipoScadBu LIMIT 1
         ", 'pigliacelli');
-        $nomeScadBu = !empty({rsScadNomeBu[0][0]}) ? trim((string){rsScadNomeBu[0][0]}) : '';
+        $codiceScadBu = !empty({rsScadNomeBu[0][0]}) ? strtolower(trim((string){rsScadNomeBu[0][0]})) : '';
+        $nomeScadBu = !empty({rsScadNomeBu[0][1]}) ? trim((string){rsScadNomeBu[0][1]}) : '';
     }
     $nScadBu = strtolower($nomeScadBu);
     $mdScadBu = '';
-    if ($nScadBu !== '') {
+    if ($codiceScadBu !== '') {
+        if (strpos($codiceScadBu, 'anga_ricevuta_') === 0 || strpos($codiceScadBu, 'rentri_ricevuta') === 0) {
+            $mdScadBu = '04-30';
+        } elseif (strpos($codiceScadBu, 'albo_ricevuta') === 0) {
+            $mdScadBu = '01-31';
+        }
+    } elseif ($nScadBu !== '') {
         if (strpos($nScadBu, 'ricevuta pagamento anga') === 0 || strpos($nScadBu, 'ricevuta pagamento rentri') === 0) {
             $mdScadBu = '04-30';
         } elseif (

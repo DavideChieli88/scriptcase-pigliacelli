@@ -1071,12 +1071,28 @@ if (is_array($signBoxesFromDb)) {
         . ' allegatoB=' . $allegatoBPage . ' vettore=' . count($visualsMmListVettore)
         . ' committente=' . count($visualsMmListCommittente));
 } else {
-    // tipo 2, 3 (e altri): ultima pagina PDF + offset hardcoded ($EASYGN_SIGN_*)
-    $mm['page'] = max(1, (int)$pdfPageCount);
+    // tipo 2, 3: ultima pagina, riquadri statici in fondo (variazione_contratto, A4 orizzontale).
+    // Ancora firme: pageH 210 - marginB 10 - sigBlockH 52 = 148; riga box = 148 + 39 = 187.
+    // Committente a destra della scritta, vettore sotto "IL VETTORE", stessa y.
+    // La tabella può occupare più pagine: la firma resta sull'ultima.
+    $signPage = max(1, (int)$pdfPageCount);
+    $mm = array(
+        'page' => $signPage,
+        'x'    => 207.0,
+        'y'    => 187.0,
+        'w'    => 75.0,
+        'h'    => 13.0,
+    );
+    $mmComm = array(
+        'page' => $signPage,
+        'x'    => 95.0,
+        'y'    => 187.0,
+        'w'    => 70.0,
+        'h'    => 13.0,
+    );
     $visualsMmListVettore = array($mm);
-    $visualsMmListCommittente = array($easygn_mm_committente_sinistra($mm));
-    $mmComm = $visualsMmListCommittente[0];
-    $log('sign coords: tipo ' . $tipoContrattoId . ' fallback last page=' . $mm['page']
+    $visualsMmListCommittente = array($mmComm);
+    $log('sign coords: tipo ' . $tipoContrattoId . ' fallback last page=' . $signPage
         . ' subvettore x=' . $mm['x'] . ' y=' . $mm['y']
         . ' | committente x=' . $mmComm['x'] . ' y=' . $mmComm['y']);
 }

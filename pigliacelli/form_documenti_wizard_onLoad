@@ -107,20 +107,30 @@ sc_field_display({in_possesso}, 'off');
 if ($isInline) {
     $tipoIdLoad = isset({tipo_documento_id}) ? (int){tipo_documento_id} : 0;
     $nomeTipoLoad = '';
+    $codiceTipoLoad = '';
     if ($tipoIdLoad > 0) {
         sc_lookup(rsDocWizScadNome, "
-            SELECT COALESCE(nome, '')
+            SELECT COALESCE(codice, ''), COALESCE(nome, '')
             FROM tipi_documento
             WHERE id = $tipoIdLoad
             LIMIT 1
         ", 'pigliacelli');
-        $nomeTipoLoad = !empty({rsDocWizScadNome[0][0]})
-            ? trim((string){rsDocWizScadNome[0][0]})
+        $codiceTipoLoad = !empty({rsDocWizScadNome[0][0]})
+            ? strtolower(trim((string){rsDocWizScadNome[0][0]}))
+            : '';
+        $nomeTipoLoad = !empty({rsDocWizScadNome[0][1]})
+            ? trim((string){rsDocWizScadNome[0][1]})
             : '';
     }
     $nLoad = strtolower($nomeTipoLoad);
     $mdLoad = '';
-    if ($nLoad !== '') {
+    if ($codiceTipoLoad !== '') {
+        if (strpos($codiceTipoLoad, 'anga_ricevuta_') === 0 || strpos($codiceTipoLoad, 'rentri_ricevuta') === 0) {
+            $mdLoad = '04-30';
+        } elseif (strpos($codiceTipoLoad, 'albo_ricevuta') === 0) {
+            $mdLoad = '01-31';
+        }
+    } elseif ($nLoad !== '') {
         if (
             strpos($nLoad, 'ricevuta pagamento anga') === 0
             || strpos($nLoad, 'ricevuta pagamento rentri') === 0

@@ -48,7 +48,7 @@ sc_lookup(rsDicFirmaOk, "
       AND sd.subvettore_id = $subId
       AND d.id = $documentoId
       AND d.subvettore_id = $subId
-      AND LOWER(td.nome) LIKE '%dichiaraz%'
+      AND (td.codice = 'dichiarazione' OR LEFT(COALESCE(td.codice, ''), 14) = 'dichiarazione_' OR ((td.codice IS NULL OR td.codice = '') AND LOWER(td.nome) LIKE '%dichiaraz%'))
       AND (d.firmato_il IS NULL OR d.firmato_il = '0000-00-00 00:00:00')
     LIMIT 1
 ", 'pigliacelli');

@@ -142,24 +142,21 @@ function mlReviewWaitPdfReady(cfg, root) {
     }
     window.__mlReviewPdfPollStarted = true;
 
-    var t0 = Date.now();
-    var timeoutMs = 90000;
-    var intervalMs = 1500;
-    var fetchErrors = 0;
+    var attemptsLeft = 8;
+    var busy = false;
+    var done = false;
+    var delays = [2000, 3000, 4000, 5000, 6000, 8000, 8000, 8000];
 
     mlReviewSetActionButtonsEnabled(root, false);
     mlReviewSetPdfStatus('Preparazione documento in corso…', false);
 
-    var timer = setInterval(function () {
-        if (Date.now() - t0 > timeoutMs) {
-            clearInterval(timer);
-            mlReviewSetPdfStatus(
-                'Documento non pronto in tempo. Ricarichi la pagina o riprovi dal link ricevuto via email.',
-                true
-            );
+    // Un solo controllo alla volta, e solo dopo che il precedente è tornato.
+    // Un intervallo continuo tiene la sessione PHP e il report non parte.
+    function checkOnce() {
+        if (done || busy) {
             return;
         }
-
+        busy = true;
         fetch(cfg.statusUrl, { cache: 'no-store', credentials: 'same-origin' })
             .then(function (r) {
                 if (!r.ok) {
@@ -168,24 +165,44 @@ function mlReviewWaitPdfReady(cfg, root) {
                 return r.json();
             })
             .then(function (j) {
-                fetchErrors = 0;
+                busy = false;
                 if (j && j.ok && j.ready) {
-                    clearInterval(timer);
+                    done = true;
                     mlReviewSetActionButtonsEnabled(root, true);
                     mlReviewSetPdfStatus('Documento pronto. Può procedere.', false);
+                    return;
                 }
+                scheduleNext();
             })
             .catch(function () {
-                fetchErrors++;
-                if (fetchErrors >= 5) {
-                    clearInterval(timer);
-                    mlReviewSetPdfStatus(
-                        'Impossibile verificare il documento. Ricarichi la pagina.',
-                        true
-                    );
-                }
+                busy = false;
+                scheduleNext();
             });
-    }, intervalMs);
+    }
+
+    function scheduleNext() {
+        if (done) {
+            return;
+        }
+        if (attemptsLeft <= 0) {
+            mlReviewSetPdfStatus(
+                'Documento non pronto in tempo. Ricarichi la pagina o riprovi dal link ricevuto via email.',
+                true
+            );
+            return;
+        }
+        var wait = delays[delays.length - attemptsLeft] || 8000;
+        attemptsLeft--;
+        setTimeout(checkOnce, wait);
+    }
+
+    var frame = root ? root.querySelector('.ml-review-pdf') : null;
+    if (frame) {
+        frame.addEventListener('load', function () {
+            checkOnce();
+        });
+    }
+    scheduleNext();
 }
 
 function mlReviewBindButtons(root, cfg) {

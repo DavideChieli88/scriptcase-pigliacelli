@@ -108,7 +108,8 @@ sc_lookup(rsSignOk, "
         d.id,
         d.subvettore_id,
         COALESCE(d.file, ''),
-        COALESCE(td.nome, '')
+        COALESCE(td.nome, ''),
+        COALESCE(td.codice, '')
     FROM documenti d
     INNER JOIN tipi_documento td ON td.id = d.tipo_documento_id
     WHERE d.id = $documentoId
@@ -125,9 +126,14 @@ if (empty({rsSignOk[0][0]})) {
 
 $docSub = (int){rsSignOk[0][1]};
 $tipoNome = trim((string){rsSignOk[0][3]});
+$tipoCodice = strtolower(trim((string){rsSignOk[0][4]}));
 $subId = $docSub > 0 ? $docSub : $subId;
 
-if (stripos($tipoNome, 'dichiaraz') !== false) {
+if (
+    $tipoCodice === 'dichiarazione'
+    || strpos($tipoCodice, 'dichiarazione_') === 0
+    || ($tipoCodice === '' && stripos($tipoNome, 'dichiaraz') !== false)
+) {
     $annoDic = (int)date('Y');
     sc_lookup(rsDicFirma, "
         SELECT LOWER(TRIM(COALESCE(stato, '')))

@@ -24,9 +24,10 @@ if ($tipoId === '' || $tipoId === null || $tipoId === 'undefined') {
 $tipoId = (int)$tipoId;
 
 $nomeTipo = '';
+$codiceTipo = '';
 if ($tipoId > 0) {
     sc_lookup(rsDocReqMand, "
-        SELECT COALESCE(mandatory, 0), COALESCE(nome, '')
+        SELECT COALESCE(mandatory, 0), COALESCE(codice, ''), COALESCE(nome, '')
         FROM tipi_documento
         WHERE id = $tipoId
         LIMIT 1
@@ -34,12 +35,19 @@ if ($tipoId > 0) {
     if (!empty({rsDocReqMand[0][0]}) && (int){rsDocReqMand[0][0]} === 1) {
         {required} = 'Si';
     }
-    $nomeTipo = !empty({rsDocReqMand[0][1]}) ? trim((string){rsDocReqMand[0][1]}) : '';
+    $codiceTipo = !empty({rsDocReqMand[0][1]}) ? strtolower(trim((string){rsDocReqMand[0][1]})) : '';
+    $nomeTipo = !empty({rsDocReqMand[0][2]}) ? trim((string){rsDocReqMand[0][2]}) : '';
 }
 
 $n = strtolower($nomeTipo);
 $md = '';
-if ($n !== '') {
+if ($codiceTipo !== '') {
+    if (strpos($codiceTipo, 'anga_ricevuta_') === 0 || strpos($codiceTipo, 'rentri_ricevuta') === 0) {
+        $md = '04-30';
+    } elseif (strpos($codiceTipo, 'albo_ricevuta') === 0) {
+        $md = '01-31';
+    }
+} elseif ($n !== '') {
     if (strpos($n, 'ricevuta pagamento anga') === 0 || strpos($n, 'ricevuta pagamento rentri') === 0) {
         $md = '04-30';
     } elseif (

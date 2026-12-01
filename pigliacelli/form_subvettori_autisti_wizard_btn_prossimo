@@ -49,7 +49,7 @@ sc_lookup(rsWizAutBad, "
            WHERE d.subvettore_autista_id = sa.id
              AND d.tipo_documento_id = (
                  SELECT td.id FROM tipi_documento td
-                 WHERE LOWER(TRIM(td.nome)) = LOWER(TRIM('CQC autisti (fronte/retro)'))
+                 WHERE (td.codice = 'cqc_autisti' OR ((td.codice IS NULL OR td.codice = '') AND LOWER(TRIM(td.nome)) = 'cqc autisti (fronte/retro)'))
                  LIMIT 1
              )
              AND d.file IS NOT NULL AND TRIM(d.file) <> '') < 1

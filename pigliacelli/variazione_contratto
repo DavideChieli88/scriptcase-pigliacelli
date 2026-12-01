@@ -68,7 +68,7 @@ $easygnSignPush = function ($role, $page, $x, $y, $w, $h) use (&$easygnSignVisua
 };
 $contrattiAttachEasygnSignMeta = function ($pdf, array $visuals) {
     $payload = 'EGN_SIGN:' . base64_encode(json_encode(
-        array('version' => 1, 'visuals' => $visuals),
+        array('version' => 2, 'visuals' => $visuals),
         JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
     ));
     if (method_exists($pdf, 'SetSubject')) {
@@ -351,21 +351,22 @@ $pdf->SetXY($contentX, $sigAnchorY + 42);
 $pdf->SetFont('Arial', 'B', 12);
 $pdf->Cell(110, 7, 'Autotrasporti Pigliacelli SpA', 0, 1, 'L');
 
-// Riquadri firma EasyGN: y = top del box in mm dall'alto pagina.
-// Offset fisso sotto "IL COMMITTENTE" / "IL VETTORE" (EasyGN tende a renderizzare sopra l'etichetta se troppo in alto).
-$easygnSigDropMm = 12;
-$sigLabelsY = $sigAnchorY + 31;
-$sigLabelLineH = 7;
-$sigBoxH = 12;
-$maxSigBoxY = $pageH - $marginB - $sigBoxH;
-$sigBoxYCommittente = min($sigLabelsY + $sigLabelLineH + $easygnSigDropMm, $maxSigBoxY);
-$sigBoxYVettore = min($sigLabelsY + $sigLabelLineH + $easygnSigDropMm, $maxSigBoxY);
-$easygnSignPush('committente', $sigPage, $contentX, $sigBoxYCommittente, 100, $sigBoxH);
-$easygnSignPush('vettore', $sigPage, $tableX + $tableW - 75, $sigBoxYVettore, 75, $sigBoxH);
+// Riquadri statici, stessa riga sotto le scritte dell'ultima pagina.
+// Il blocco firme è ancorato al fondo (anche se la tabella tratte ha più pagine):
+// committente a destra di "IL COMMITTENTE", vettore sotto "IL VETTORE".
+$sigBoxH = 13;
+$sigBoxY = $sigAnchorY + 39;
+$sigBoxXCommittente = $contentX + 80;
+$sigBoxWVettore = 75;
+$sigBoxXVettore = $tableX + $tableW - $sigBoxWVettore;
+$easygnSignPush('committente', $sigPage, $sigBoxXCommittente, $sigBoxY, 70, $sigBoxH);
+$easygnSignPush('vettore', $sigPage, $sigBoxXVettore, $sigBoxY, $sigBoxWVettore, $sigBoxH);
 $contrattiAttachEasygnSignMeta($pdf, $easygnSignVisuals);
 
 // --- Output: anteprima browser (default) oppure salvataggio per campo Document filename ---
+$autoSaveGet = isset($_GET['auto_save_pdf']) ? strtoupper(trim((string)$_GET['auto_save_pdf'])) : '';
 $autoSavePdf = (
+    $autoSaveGet === 'S' ||
     (isset($_SESSION['pdf_auto_save']) && strtoupper(trim((string)$_SESSION['pdf_auto_save'])) === 'S') ||
     (isset([auto_save_pdf]) && strtoupper(trim((string)[auto_save_pdf])) === 'S')
 );

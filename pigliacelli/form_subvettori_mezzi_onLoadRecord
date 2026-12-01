@@ -43,7 +43,7 @@ if ($mezzoId > 0) {
     }
 
     if ($flag1 === 1) {
-        sc_lookup(rsMezT11r, "SELECT id FROM tipi_documento WHERE LOWER(TRIM(nome)) = LOWER(TRIM('Autorizzazione ANGA Cat.1')) LIMIT 1", 'pigliacelli');
+        sc_lookup(rsMezT11r, "SELECT id FROM tipi_documento WHERE codice = 'anga_auth_cat1' OR ((codice IS NULL OR codice = '') AND LOWER(TRIM(nome)) = 'autorizzazione anga cat.1') LIMIT 1", 'pigliacelli');
         $t = !empty({rsMezT11r[0][0]}) ? (int){rsMezT11r[0][0]} : 11;
         sc_lookup(rsMezD11r, "
             SELECT file, data_scadenza FROM documenti
@@ -56,7 +56,7 @@ if ($mezzoId > 0) {
         if (!empty({rsMezD11r[0][1]})) {
             {scadenza_anga_cat_1} = (string){rsMezD11r[0][1]};
         }
-        sc_lookup(rsMezT12r, "SELECT id FROM tipi_documento WHERE LOWER(TRIM(nome)) = LOWER(TRIM('Ricevuta pagamento ANGA Cat.1')) LIMIT 1", 'pigliacelli');
+        sc_lookup(rsMezT12r, "SELECT id FROM tipi_documento WHERE codice = 'anga_ricevuta_cat1' OR ((codice IS NULL OR codice = '') AND LOWER(TRIM(nome)) = 'ricevuta pagamento anga cat.1') LIMIT 1", 'pigliacelli');
         $t = !empty({rsMezT12r[0][0]}) ? (int){rsMezT12r[0][0]} : 12;
         sc_lookup(rsMezD12r, "
             SELECT file, data_scadenza FROM documenti
@@ -72,7 +72,7 @@ if ($mezzoId > 0) {
     }
 
     if ($flag4 === 1) {
-        sc_lookup(rsMezT41r, "SELECT id FROM tipi_documento WHERE LOWER(TRIM(nome)) = LOWER(TRIM('Autorizzazione ANGA Cat.4')) LIMIT 1", 'pigliacelli');
+        sc_lookup(rsMezT41r, "SELECT id FROM tipi_documento WHERE codice = 'anga_auth_cat4' OR ((codice IS NULL OR codice = '') AND LOWER(TRIM(nome)) = 'autorizzazione anga cat.4') LIMIT 1", 'pigliacelli');
         $t = !empty({rsMezT41r[0][0]}) ? (int){rsMezT41r[0][0]} : 0;
         if ($t > 0) {
             sc_lookup(rsMezD41r, "
@@ -87,7 +87,7 @@ if ($mezzoId > 0) {
                 {scadenza_anga_cat_4} = (string){rsMezD41r[0][1]};
             }
         }
-        sc_lookup(rsMezT42r, "SELECT id FROM tipi_documento WHERE LOWER(TRIM(nome)) = LOWER(TRIM('Ricevuta pagamento ANGA Cat.4')) LIMIT 1", 'pigliacelli');
+        sc_lookup(rsMezT42r, "SELECT id FROM tipi_documento WHERE codice = 'anga_ricevuta_cat4' OR ((codice IS NULL OR codice = '') AND LOWER(TRIM(nome)) = 'ricevuta pagamento anga cat.4') LIMIT 1", 'pigliacelli');
         $t = !empty({rsMezT42r[0][0]}) ? (int){rsMezT42r[0][0]} : 0;
         if ($t > 0) {
             sc_lookup(rsMezD42r, "
@@ -105,7 +105,7 @@ if ($mezzoId > 0) {
     }
 
     if ($flag5 === 1) {
-        sc_lookup(rsMezT51r, "SELECT id FROM tipi_documento WHERE LOWER(TRIM(nome)) = LOWER(TRIM('Autorizzazione ANGA Cat.5')) LIMIT 1", 'pigliacelli');
+        sc_lookup(rsMezT51r, "SELECT id FROM tipi_documento WHERE codice = 'anga_auth_cat5' OR ((codice IS NULL OR codice = '') AND LOWER(TRIM(nome)) = 'autorizzazione anga cat.5') LIMIT 1", 'pigliacelli');
         $t = !empty({rsMezT51r[0][0]}) ? (int){rsMezT51r[0][0]} : 0;
         if ($t > 0) {
             sc_lookup(rsMezD51r, "
@@ -120,7 +120,7 @@ if ($mezzoId > 0) {
                 {scadenza_anga_cat_5} = (string){rsMezD51r[0][1]};
             }
         }
-        sc_lookup(rsMezT52r, "SELECT id FROM tipi_documento WHERE LOWER(TRIM(nome)) = LOWER(TRIM('Ricevuta pagamento ANGA Cat.5')) LIMIT 1", 'pigliacelli');
+        sc_lookup(rsMezT52r, "SELECT id FROM tipi_documento WHERE codice = 'anga_ricevuta_cat5' OR ((codice IS NULL OR codice = '') AND LOWER(TRIM(nome)) = 'ricevuta pagamento anga cat.5') LIMIT 1", 'pigliacelli');
         $t = !empty({rsMezT52r[0][0]}) ? (int){rsMezT52r[0][0]} : 0;
         if ($t > 0) {
             sc_lookup(rsMezD52r, "
@@ -138,7 +138,7 @@ if ($mezzoId > 0) {
     }
 
     if ($flag1 === 1 || $flag4 === 1 || $flag5 === 1) {
-        sc_lookup(rsMezT13r, "SELECT id FROM tipi_documento WHERE LOWER(TRIM(nome)) IN (LOWER(TRIM('Iscrizione RENTRI')), LOWER(TRIM('Iscrizione RENTRI Cat.1'))) ORDER BY id ASC LIMIT 1", 'pigliacelli');
+        sc_lookup(rsMezT13r, "SELECT id FROM tipi_documento WHERE codice = 'rentri_iscrizione' OR ((codice IS NULL OR codice = '') AND LOWER(TRIM(nome)) IN ('iscrizione rentri', 'iscrizione rentri cat.1')) ORDER BY (codice = 'rentri_iscrizione') DESC, id ASC LIMIT 1", 'pigliacelli');
         $t = !empty({rsMezT13r[0][0]}) ? (int){rsMezT13r[0][0]} : 13;
         sc_lookup(rsMezD13r, "
             SELECT file FROM documenti
@@ -149,7 +149,7 @@ if ($mezzoId > 0) {
         if (!empty({rsMezD13r[0][0]})) {
             {rentri_iscrizione} = basename(trim((string){rsMezD13r[0][0]}));
         }
-        sc_lookup(rsMezT14r, "SELECT id FROM tipi_documento WHERE LOWER(TRIM(nome)) IN (LOWER(TRIM('Ricevuta pagamento RENTRI')), LOWER(TRIM('Ricevuta pagamento RENTRI Cat.1'))) ORDER BY id ASC LIMIT 1", 'pigliacelli');
+        sc_lookup(rsMezT14r, "SELECT id FROM tipi_documento WHERE codice = 'rentri_ricevuta' OR ((codice IS NULL OR codice = '') AND LOWER(TRIM(nome)) IN ('ricevuta pagamento rentri', 'ricevuta pagamento rentri cat.1')) ORDER BY (codice = 'rentri_ricevuta') DESC, id ASC LIMIT 1", 'pigliacelli');
         $t = !empty({rsMezT14r[0][0]}) ? (int){rsMezT14r[0][0]} : 14;
         sc_lookup(rsMezD14r, "
             SELECT file, data_scadenza FROM documenti

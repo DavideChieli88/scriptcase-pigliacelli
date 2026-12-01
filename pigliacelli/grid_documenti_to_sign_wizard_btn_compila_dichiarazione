@@ -18,9 +18,10 @@ if (session_status() !== PHP_SESSION_ACTIVE) {
 $documentoId = isset({d.id}) ? (int){d.id} : 0;
 $subId = 0;
 $tipoNome = '';
+$tipoCodice = '';
 if ($documentoId > 0) {
     sc_lookup(rsCompDoc, "
-        SELECT d.subvettore_id, COALESCE(td.nome, '')
+        SELECT d.subvettore_id, COALESCE(td.nome, ''), COALESCE(td.codice, '')
         FROM documenti d
         INNER JOIN tipi_documento td ON td.id = d.tipo_documento_id
         WHERE d.id = $documentoId
@@ -30,6 +31,7 @@ if ($documentoId > 0) {
     if (!empty({rsCompDoc[0][0]})) {
         $subId = (int){rsCompDoc[0][0]};
         $tipoNome = trim((string){rsCompDoc[0][1]});
+        $tipoCodice = strtolower(trim((string){rsCompDoc[0][2]}));
     } else {
         $documentoId = 0;
     }
@@ -58,7 +60,11 @@ if ($documentoId <= 0 || $subId <= 0) {
     sc_ajax_message('Documento non identificato. Ricaricare lo step 5 e riprovare.');
     sc_error_exit();
 }
-if (stripos($tipoNome, 'dichiaraz') === false) {
+if (!(
+    $tipoCodice === 'dichiarazione'
+    || strpos($tipoCodice, 'dichiarazione_') === 0
+    || ($tipoCodice === '' && stripos($tipoNome, 'dichiaraz') !== false)
+)) {
     sc_ajax_message('La compilazione vale solo per le dichiarazioni.');
     sc_error_exit();
 }

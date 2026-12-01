@@ -58,12 +58,15 @@ if (!function_exists('dic_cert_sync_slots')) {
                 continue;
             }
             $nomeSql = str_replace("'", "''", $nome);
+            $codice = isset($slot[2]) ? trim((string)$slot[2]) : '';
+            $codiceSql = str_replace("'", "''", $codice);
 
             sc_lookup(rsDicCertTipo, "
                 SELECT id
                 FROM tipi_documento
-                WHERE LOWER(TRIM(nome)) = LOWER(TRIM('$nomeSql'))
-                ORDER BY id ASC
+                WHERE ('$codiceSql' <> '' AND codice = '$codiceSql')
+                   OR ((codice IS NULL OR codice = '') AND LOWER(TRIM(nome)) = LOWER(TRIM('$nomeSql')))
+                ORDER BY (codice = '$codiceSql') DESC, id ASC
                 LIMIT 1
             ", 'pigliacelli');
             $tipoId = (isset({rsDicCertTipo[0][0]}) && (int){rsDicCertTipo[0][0]} > 0)
@@ -116,12 +119,12 @@ if (isset({subvettore_id}) && (int){subvettore_id} > 0) {
 
 $need92 = dic_cert_flag(isset({q_9_2_diagnosi_energetica}) ? {q_9_2_diagnosi_energetica} : '');
 dic_cert_sync_slots($subId, [usr_login], array(
-    array('Certificato ISO 9001', dic_cert_flag(isset({q_5_1_iso9001}) ? {q_5_1_iso9001} : '')),
-    array('Certificato ISO 14001', dic_cert_flag(isset({q_7_1_iso14001}) ? {q_7_1_iso14001} : '')),
-    array('Certificato ISO 45001', dic_cert_flag(isset({q_8_1_iso45001}) ? {q_8_1_iso45001} : '')),
-    array('Certificato SQAS', dic_cert_flag(isset({q_9_1_sqas}) ? {q_9_1_sqas} : '')),
-    array('Diagnosi energetica', $need92),
-    array('Attestazione invio ENEA diagnosi energetica', $need92),
+    array('Certificato ISO 9001', dic_cert_flag(isset({q_5_1_iso9001}) ? {q_5_1_iso9001} : ''), 'iso_9001'),
+    array('Certificato ISO 14001', dic_cert_flag(isset({q_7_1_iso14001}) ? {q_7_1_iso14001} : ''), 'iso_14001'),
+    array('Certificato ISO 45001', dic_cert_flag(isset({q_8_1_iso45001}) ? {q_8_1_iso45001} : ''), 'iso_45001'),
+    array('Certificato SQAS', dic_cert_flag(isset({q_9_1_sqas}) ? {q_9_1_sqas} : ''), 'sqas'),
+    array('Diagnosi energetica', $need92, 'diagnosi_energetica'),
+    array('Attestazione invio ENEA diagnosi energetica', $need92, 'enea_diagnosi'),
 ));
 
 if (session_status() !== PHP_SESSION_ACTIVE) {

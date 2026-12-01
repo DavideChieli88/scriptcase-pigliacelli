@@ -134,8 +134,15 @@ if ($documentoId <= 0 && $subvector > 0) {
         FROM documenti d
         INNER JOIN tipi_documento td ON td.id = d.tipo_documento_id
         WHERE d.subvettore_id = " . (int)$subvector . "
-          AND LOWER(td.nome) LIKE '%manuale%'
-          AND LOWER(td.nome) LIKE '%vettore%'
+          AND (
+                td.codice = 'manuale_vettore'
+             OR LEFT(COALESCE(td.codice, ''), 16) = 'manuale_vettore_'
+             OR (
+                    (td.codice IS NULL OR td.codice = '')
+                AND LOWER(td.nome) LIKE '%manuale%'
+                AND LOWER(td.nome) LIKE '%vettore%'
+                )
+          )
           AND (d.subvettore_autista_id IS NULL OR d.subvettore_autista_id = 0)
           AND (d.subvettore_mezzo_id IS NULL OR d.subvettore_mezzo_id = 0)
         ORDER BY d.id

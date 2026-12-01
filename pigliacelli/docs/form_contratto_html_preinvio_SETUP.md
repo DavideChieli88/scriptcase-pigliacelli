@@ -27,6 +27,7 @@ Prerequisiti DB: `migration_n1_contratti_template_min.sql` + `migration_n1_templ
    - onScriptInit → `form_contratto_html_preinvio_onScriptInit`
    - onLoad / onLoadAll → `form_contratto_html_preinvio_onLoad`
    - onValidate → `form_contratto_html_preinvio_onValidate`
+   - onBeforeUpdate → `form_contratto_html_preinvio_onBeforeUpdate` (`sc_exec_sql('COMMIT')` prima del BeginTrans di Scriptcase)
    - onAfterUpdate → `form_contratto_html_preinvio_onAfterUpdate`
    - campo `template_id` onChange Ajax → `form_contratto_html_preinvio_template_id_onChange`
 7. Label Salva: **«Salva e continua»**

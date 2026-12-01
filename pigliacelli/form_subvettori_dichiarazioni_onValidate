@@ -270,7 +270,7 @@ if (!empty($missing)) {
                 FROM documenti d
                 INNER JOIN tipi_documento td ON td.id = d.tipo_documento_id
                 WHERE d.subvettore_id = $subLink
-                  AND LOWER(td.nome) LIKE '%dichiaraz%'
+                  AND (td.codice = 'dichiarazione' OR LEFT(COALESCE(td.codice, ''), 14) = 'dichiarazione_' OR ((td.codice IS NULL OR td.codice = '') AND LOWER(td.nome) LIKE '%dichiaraz%'))
                   AND (d.subvettore_autista_id IS NULL OR d.subvettore_autista_id = 0)
                   AND (d.subvettore_mezzo_id IS NULL OR d.subvettore_mezzo_id = 0)
                   AND (d.firmato_il IS NULL OR d.firmato_il = '0000-00-00 00:00:00')

@@ -15,21 +15,29 @@ $tipoId = isset({tipo_documento_id}) ? (int){tipo_documento_id} : 0;
 $isMandatory  = 0;
 $isFlagPossesso = 0;
 $nomeTipoDoc = '';
+$codiceTipoDoc = '';
 if ($tipoId > 0) {
     sc_lookup(rsWizDocTipoMand, "
-        SELECT COALESCE(mandatory, 0), COALESCE(flag_possesso, 0), COALESCE(nome, '')
+        SELECT COALESCE(mandatory, 0), COALESCE(flag_possesso, 0), COALESCE(codice, ''), COALESCE(nome, '')
         FROM tipi_documento
         WHERE id = $tipoId
         LIMIT 1
     ", 'pigliacelli');
     $isMandatory    = !empty({rsWizDocTipoMand[0][0]}) ? (int){rsWizDocTipoMand[0][0]} : 0;
     $isFlagPossesso = !empty({rsWizDocTipoMand[0][1]}) ? (int){rsWizDocTipoMand[0][1]} : 0;
-    $nomeTipoDoc    = !empty({rsWizDocTipoMand[0][2]}) ? trim((string){rsWizDocTipoMand[0][2]}) : '';
+    $codiceTipoDoc  = !empty({rsWizDocTipoMand[0][2]}) ? strtolower(trim((string){rsWizDocTipoMand[0][2]})) : '';
+    $nomeTipoDoc    = !empty({rsWizDocTipoMand[0][3]}) ? trim((string){rsWizDocTipoMand[0][3]}) : '';
 }
 
 $nFix = strtolower($nomeTipoDoc);
 $mdFix = '';
-if ($nFix !== '') {
+if ($codiceTipoDoc !== '') {
+    if (strpos($codiceTipoDoc, 'anga_ricevuta_') === 0 || strpos($codiceTipoDoc, 'rentri_ricevuta') === 0) {
+        $mdFix = '04-30';
+    } elseif (strpos($codiceTipoDoc, 'albo_ricevuta') === 0) {
+        $mdFix = '01-31';
+    }
+} elseif ($nFix !== '') {
     if (strpos($nFix, 'ricevuta pagamento anga') === 0 || strpos($nFix, 'ricevuta pagamento rentri') === 0) {
         $mdFix = '04-30';
     } elseif (

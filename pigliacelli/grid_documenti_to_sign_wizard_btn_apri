@@ -114,7 +114,7 @@ if (isset({d.file})) {
     $fileVal = trim((string){d.file});
 }
 sc_lookup(rsOpenTipo, "
-    SELECT COALESCE(td.nome, ''), COALESCE(d.file, '')
+    SELECT COALESCE(td.nome, ''), COALESCE(d.file, ''), COALESCE(td.codice, '')
     FROM documenti d
     INNER JOIN tipi_documento td ON td.id = d.tipo_documento_id
     WHERE d.id = $documentoId
@@ -129,13 +129,17 @@ if (isset({rsOpenTipo[0][1]}) && trim((string){rsOpenTipo[0][1]}) !== '') {
 
 $tipoKey = strtolower($tipoNome);
 $fileKey = strtolower($fileVal);
+$tipoCodice = isset({rsOpenTipo[0][2]}) ? strtolower(trim((string){rsOpenTipo[0][2]})) : '';
 $isDichiarazioni = (
-    strpos($tipoKey, 'dichiaraz') !== false
+    $tipoCodice === 'dichiarazione'
+    || strpos($tipoCodice, 'dichiarazione_') === 0
     || strpos($fileKey, 'dichiarazioni_') !== false
+    || ($tipoCodice === '' && strpos($tipoKey, 'dichiaraz') !== false)
 );
 $isManualeVettore = (
-    strpos($tipoKey, 'manuale') !== false
-    && strpos($tipoKey, 'vettore') !== false
+    $tipoCodice === 'manuale_vettore'
+    || strpos($tipoCodice, 'manuale_vettore_') === 0
+    || ($tipoCodice === '' && strpos($tipoKey, 'manuale') !== false && strpos($tipoKey, 'vettore') !== false)
 );
 
 // Un solo sc_redir: senza else ScriptCase esegue anche il secondo → apre sempre placeholder

@@ -47,13 +47,15 @@ if ($subId <= 0) {
 }
 
 $tipoNome = '';
+$tipoCodice = '';
 $fileVal = '';
 if ($documentoId > 0) {
     sc_lookup(rsGenVerdeDoc, "
         SELECT
             d.id,
             COALESCE(td.nome, ''),
-            COALESCE(d.file, '')
+            COALESCE(d.file, ''),
+            COALESCE(td.codice, '')
         FROM documenti d
         INNER JOIN tipi_documento td ON td.id = d.tipo_documento_id
         WHERE d.id = $documentoId
@@ -65,6 +67,7 @@ if ($documentoId > 0) {
         $documentoId = (int){rsGenVerdeDoc[0][0]};
         $tipoNome = trim((string){rsGenVerdeDoc[0][1]});
         $fileVal = trim((string){rsGenVerdeDoc[0][2]});
+        $tipoCodice = strtolower(trim((string){rsGenVerdeDoc[0][3]}));
     } else {
         $documentoId = 0;
     }
@@ -85,7 +88,11 @@ if (isset($_GET['next']) && strtolower(trim((string)$_GET['next'])) === 'sign') 
 }
 
 $tipoKey = strtolower($tipoNome);
-$isManualeVettore = (strpos($tipoKey, 'manuale') !== false && strpos($tipoKey, 'vettore') !== false);
+$isManualeVettore = (
+    $tipoCodice === 'manuale_vettore'
+    || strpos($tipoCodice, 'manuale_vettore_') === 0
+    || ($tipoCodice === '' && strpos($tipoKey, 'manuale') !== false && strpos($tipoKey, 'vettore') !== false)
+);
 
 $log = function ($msg) use ($documentoId, $subId) {
     sc_log_add('GEN_DOC', "[documentoId=$documentoId][subvettoreId=$subId] GEN_DOC_v3 " . (string)$msg);
@@ -182,7 +189,11 @@ if ($nextSign && !$isManualeVettore && $documentoId > 0 && !$forceRegen && ($fil
 if ($documentoId > 0 && !$fileOnDisk && !$sessionBinOk
     && $fileVal !== ''
     && stripos($fileVal, 'placeholder') === false
-    && stripos($tipoNome, 'dichiaraz') === false
+    && !(
+        $tipoCodice === 'dichiarazione'
+        || strpos($tipoCodice, 'dichiarazione_') === 0
+        || ($tipoCodice === '' && stripos($tipoNome, 'dichiaraz') !== false)
+    )
     && stripos($fileVal, 'dichiarazioni_') === false
     && !$isManualeVettore
 ) {

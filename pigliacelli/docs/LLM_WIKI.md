@@ -100,7 +100,7 @@ credenziali → login group 2, wizard_complete=0
 ```
 
 ### Documenti flag (`modello_flag_documenti.md`)
-- `tipi_documento`: `is_readonly`, `flag_possesso`, `tipo_collegato_id` (no `tipo_padre_id`)
+- `tipi_documento`: `is_readonly`, `flag_possesso`, `tipo_collegato_id` (no `tipo_padre_id`), `codice` (`migration_tipi_documento_codice.sql`: un codice minuscolo con `_` per ogni tipo esistente, unique). `form_tipi_documento` onAfterInsert, se `codice` è vuoto, lo ricava dal nome (slug univoco). Un codice già scritto non si tocca. Il PHP decide sul `codice` (scadenze fisse, CQC, ANGA/RENTRI, certificati, dichiarazione, manuale). Se `codice` è vuoto, resta il confronto sul `nome`.
 - `documenti` (previsti): `in_possesso`, `presa_visione_at`, `documento_padre_id`
 - UI: `is_readonly=0` caricare / `=1` visionare
 - **N1/N2 call 17/11:** `n1_n2_app_inventory_2026-11-17.md` + `migration_n1_n2_call_2026_11_17.sql` (`origine`/`modalita`/`sign_boxes_json`, `contratti_template`)
@@ -158,4 +158,4 @@ Rif. ufficiali: [Events](https://www.scriptcase.net/docs/en_us/v9/manual/06-appl
 
 Quando chiudi un task rilevante: aggiorna la sezione interessata + data in coda. Non duplicare interi briefing: linka il file fonte.
 
-*Ultimo aggiornamento: 2026-11-30. form_documenti: dopo Salva in modalità firma apre il posizionamento firme.*
+*Ultimo aggiornamento: 2026-12-01. form_tipi_documento onAfterInsert assegna codice dal nome se è vuoto.*

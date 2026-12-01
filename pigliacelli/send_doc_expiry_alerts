@@ -715,7 +715,7 @@ sc_lookup(rsDicRinnovo, "
     FROM documenti d
     INNER JOIN tipi_documento td ON td.id = d.tipo_documento_id
     INNER JOIN subvettori_dichiarazioni sd ON sd.documento_id = d.id
-    WHERE LOWER(td.nome) LIKE '%dichiaraz%'
+    WHERE (td.codice = 'dichiarazione' OR LEFT(COALESCE(td.codice, ''), 14) = 'dichiarazione_' OR ((td.codice IS NULL OR td.codice = '') AND LOWER(td.nome) LIKE '%dichiaraz%'))
       AND d.stato_documento_id IN (2, 3)
       AND d.file IS NOT NULL AND TRIM(d.file) <> ''
       AND d.data_scadenza IS NOT NULL
