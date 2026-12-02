@@ -603,39 +603,122 @@ if ($signerSurnameClean === '') {
     $signerSurnameClean = 'NA';
 }
 
-// Visual firma: stesso schema di easygn_start_wf (position = "x1,y1,x2,y2", h min 37pt)
+// Visual firma. position usa la pagina reale del PDF (non un A4 fisso)
+// e resta 3pt dentro il bordo: un riquadro sul filo dà V01.
+$pdfBinForSign = base64_decode($pdfB64, true);
+if (!is_string($pdfBinForSign)) {
+    $pdfBinForSign = '';
+}
 $mm_to_pt = function ($mmVal) {
     return $mmVal * 72 / 25.4;
 };
-$easygn_position_from_mm = function ($pageMm) use ($mm_to_pt) {
-    $pageHeightPt = 841.89; // A4
-    $xPt = $mm_to_pt($pageMm['x']);
-    $yTopPt = $mm_to_pt($pageMm['y']);
-    $wPt = $mm_to_pt($pageMm['w']);
-    $hPt = $mm_to_pt($pageMm['h']);
-    $x1 = $xPt;
-    $x2 = $xPt + $wPt;
-    $y1 = $pageHeightPt - $yTopPt - $hPt;
-    $y2 = $y1 + $hPt;
-    return implode(',', array_map(function ($v) {
-        return (string)round($v);
-    }, array($x1, $y1, $x2, $y2)));
+$easygn_pdf_page_sizes_pt = function ($bin) {
+    $sizes = array();
+    if (!is_string($bin) || $bin === '') {
+        return $sizes;
+    }
+    $defaultW = 595.28;
+    $defaultH = 841.89;
+    if (preg_match('/\/MediaBox\s*\[\s*([\d\.\-]+)\s+([\d\.\-]+)\s+([\d\.\-]+)\s+([\d\.\-]+)\s*\]/', $bin, $m0)) {
+        $defaultW = abs((float)$m0[3] - (float)$m0[1]);
+        $defaultH = abs((float)$m0[4] - (float)$m0[2]);
+    }
+    if (!preg_match_all('/\/Type\s*\/Page(?!s)/', $bin, $hits, PREG_OFFSET_CAPTURE)) {
+        return $sizes;
+    }
+    $n = 0;
+    foreach ($hits[0] as $hit) {
+        $n++;
+        $pos = (int)$hit[1];
+        $before = substr($bin, 0, $pos);
+        $objAt = strrpos($before, 'obj');
+        $objStart = ($objAt === false) ? max(0, $pos - 200) : $objAt;
+        $objEnd = strpos($bin, 'endobj', $pos);
+        if ($objEnd === false) {
+            $objEnd = min(strlen($bin), $pos + 1500);
+        }
+        $window = substr($bin, $objStart, $objEnd - $objStart);
+        $w = $defaultW;
+        $h = $defaultH;
+        if (preg_match('/\/MediaBox\s*\[\s*([\d\.\-]+)\s+([\d\.\-]+)\s+([\d\.\-]+)\s+([\d\.\-]+)\s*\]/', $window, $mb)) {
+            $w = abs((float)$mb[3] - (float)$mb[1]);
+            $h = abs((float)$mb[4] - (float)$mb[2]);
+        }
+        if (preg_match('/\/Rotate\s+(90|270)\b/', $window)) {
+            $swap = $w;
+            $w = $h;
+            $h = $swap;
+        }
+        $sizes[$n] = array('w' => $w, 'h' => $h);
+    }
+    return $sizes;
 };
-$easygn_visual_from_mm = function ($pageMm) use ($mm_to_pt, $easygn_position_from_mm) {
+$pdfPageSizesPt = $easygn_pdf_page_sizes_pt($pdfBinForSign);
+$easygn_page_size_pt = function ($pageNo) use ($pdfPageSizesPt) {
+    $pageNo = (int)$pageNo;
+    if (isset($pdfPageSizesPt[$pageNo]) && is_array($pdfPageSizesPt[$pageNo])) {
+        return $pdfPageSizesPt[$pageNo];
+    }
+    return array('w' => 595.28, 'h' => 841.89);
+};
+$easygn_visual_from_mm = function ($pageMm) use ($mm_to_pt, $easygn_page_size_pt, $log) {
+    $sz = $easygn_page_size_pt(isset($pageMm['page']) ? $pageMm['page'] : 1);
+    $pageW = (float)$sz['w'];
+    $pageH = (float)$sz['h'];
+    if ($pageW < 10) {
+        $pageW = 595.28;
+    }
+    if ($pageH < 10) {
+        $pageH = 841.89;
+    }
+    $inset = 3;
     $xPt = (int)round($mm_to_pt($pageMm['x']));
     $yTopPt = (int)round($mm_to_pt($pageMm['y']));
     $wPt = (int)round($mm_to_pt($pageMm['w']));
     $hPt = (int)round($mm_to_pt($pageMm['h']));
     if ($hPt < 37) {
-        $hPt = 37; // vincolo API EasyGN
+        $hPt = 37;
     }
+    if ($wPt < 1) {
+        $wPt = 1;
+    }
+    $maxW = max(1, (int)floor($pageW - 2 * $inset));
+    $maxH = max(37, (int)floor($pageH - 2 * $inset));
+    if ($wPt > $maxW) {
+        $wPt = $maxW;
+    }
+    if ($hPt > $maxH) {
+        $hPt = $maxH;
+    }
+    $x0 = $xPt;
+    $y0 = $yTopPt;
+    if ($xPt < $inset) {
+        $xPt = $inset;
+    }
+    if ($xPt + $wPt > $pageW - $inset) {
+        $xPt = max($inset, (int)round($pageW - $inset - $wPt));
+    }
+    if ($yTopPt < $inset) {
+        $yTopPt = $inset;
+    }
+    if ($yTopPt + $hPt > $pageH - $inset) {
+        $yTopPt = max($inset, (int)round($pageH - $inset - $hPt));
+    }
+    if ($xPt !== $x0 || $yTopPt !== $y0) {
+        $log('visual inset page=' . (int)$pageMm['page']
+            . ' x ' . $x0 . '->' . $xPt
+            . ' y ' . $y0 . '->' . $yTopPt
+            . ' pagePt=' . round($pageW) . 'x' . round($pageH));
+    }
+    $y1 = (int)round($pageH - $yTopPt - $hPt);
+    $position = $xPt . ',' . $y1 . ',' . ($xPt + $wPt) . ',' . ($y1 + $hPt);
     return array(
         'page' => (int)$pageMm['page'],
         'width' => $wPt,
         'height' => $hPt,
         'x' => $xPt,
         'y' => $yTopPt,
-        'position' => $easygn_position_from_mm($pageMm),
+        'position' => $position,
     );
 };
 
@@ -683,7 +766,6 @@ if (empty($visualsMm) && $documentoId > 0 && !empty($_SESSION['docs_pdf_sign'][$
         $signSource = 'session';
     }
 }
-$pdfBinForSign = base64_decode($pdfB64, true);
 if (empty($visualsMm) && is_string($pdfBinForSign) && $pdfBinForSign !== '') {
     $b64Sign = '';
     if (preg_match('/EGN_SIGN:([A-Za-z0-9+\/=]+)/', $pdfBinForSign, $mPlain)) {

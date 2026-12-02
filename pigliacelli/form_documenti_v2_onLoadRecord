@@ -13,20 +13,20 @@ sc_lookup(rsDocFixGrp, "
     WHERE login = '[usr_login]'
     LIMIT 1
 ", 'pigliacelli');
-$grpFix = !empty({ rsDocFixGrp[0][0] }) ? (int){ rsDocFixGrp[0][0] } : 0;
+$grpFix = !empty({rsDocFixGrp[0][0]}) ? (int){rsDocFixGrp[0][0]} : 0;
 if ($grpFix !== 2) {
     return;
 }
 
-$tipoId = isset({ tipo_documento_id }) ? (int){ tipo_documento_id } : 0;
+$tipoId = isset({tipo_documento_id}) ? (int){tipo_documento_id} : 0;
 $nomeTipo = '';
 $codiceTipo = '';
 if ($tipoId > 0) {
     sc_lookup(rsDocFixNome, "
         SELECT COALESCE(codice, ''), COALESCE(nome, '') FROM tipi_documento WHERE id = $tipoId LIMIT 1
     ", 'pigliacelli');
-    $codiceTipo = !empty({ rsDocFixNome[0][0] }) ? strtolower(trim((string){ rsDocFixNome[0][0] })) : '';
-    $nomeTipo = !empty({ rsDocFixNome[0][1] }) ? trim((string){ rsDocFixNome[0][1] }) : '';
+    $codiceTipo = !empty({rsDocFixNome[0][0]}) ? strtolower(trim((string){rsDocFixNome[0][0]})) : '';
+    $nomeTipo = !empty({rsDocFixNome[0][1]}) ? trim((string){rsDocFixNome[0][1]}) : '';
 }
 if ($codiceTipo === '' && $nomeTipo === '') {
     return;
@@ -58,5 +58,5 @@ $scad = sprintf('%04d-%s', $y, $md);
 if (date('Y-m-d') >= $scad) {
     $scad = sprintf('%04d-%s', $y + 1, $md);
 }
-{ data_scadenza } = $scad;
-sc_field_readonly({ data_scadenza }, 'on');
+{data_scadenza} = $scad;
+sc_field_readonly({data_scadenza}, 'on');

@@ -53,7 +53,9 @@ Elenco actionable da usare per priorità e risposta. Cross-ref: flusso firma tip
 - **Call 17/11 (`pigliacelli_briefing_sal_2026-11-17.md`):** dopo spiegazione di Erik sul controllo del flusso, il cliente **mantiene il doppio invio**. Non eliminarlo.
 - Appendici: la semplificazione “firma diretta” fatta da Davide può restare come ottimizzazione; non è un obbligo di ripristino immediato del doppio passo.
 
-### 5. Denominazione appendici: Appendice#1, Appendice#2, …
+### 5. Denominazione appendici: Appendice#1, Appendice#2, … — **riaperto 02/12**
+
+- Mail Flavia (`mail_flavia_risposta_2026-12-02.md`): in alcune sezioni del portale e nella mail al vettore l’appendice è ancora «Allegato A» o «Contratto#». Deve essere **Appendice X al Contratto Y**, progressiva sullo stesso contratto.
 
 - Vale per i documenti generati da **`variazione_contratto`** (tipo 2/3), non per il quadro tipo 1.
 - **N** = count dei contratti tipo 2/3 del subvettore con `id <=` corrente (non `tratte.version`).

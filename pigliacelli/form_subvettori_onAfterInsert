@@ -359,17 +359,31 @@ if ($subvettore_id <= 0) {
     return;
 }
 
-// Wizard/coda mail anche senza email (record subvettore già salvato)
-sc_exec_sql("
-    UPDATE subvettori
-    SET mail_credenziali_inviata_at = NULL,
-        wizard_complete = 0,
-        wizard_step = CASE
-            WHEN COALESCE(wizard_step, 0) < 1 OR COALESCE(wizard_step, 0) > 6 THEN 1
-            ELSE wizard_step
-        END
-    WHERE id = $subvettore_id
-", 'pigliacelli');
+// Init wizard/coda mail solo su una scheda nuova.
+// Se questo evento parte anche su un update (log "insert: utenza già presente"
+// insieme all'anagrafica), non azzerare uno wizard già avviato né il flag credenziali.
+$keepId = isset($_SESSION['form_sub_keep_id']) ? (int)$_SESSION['form_sub_keep_id'] : 0;
+$schedaGiaSalvata = ($keepId > 0 && $keepId === (int)$subvettore_id);
+
+if ($schedaGiaSalvata) {
+    sc_log_add(
+        'SUBVETTORI_USER',
+        'insert: skip reset wizard/mail (update) sub=' . $subvettore_id
+            . ' step=' . (int)$_SESSION['form_sub_keep_step']
+            . ' complete=' . (int)$_SESSION['form_sub_keep_complete']
+    );
+} else {
+    sc_exec_sql("
+        UPDATE subvettori
+        SET mail_credenziali_inviata_at = NULL,
+            wizard_complete = 0,
+            wizard_step = CASE
+                WHEN COALESCE(wizard_step, 0) < 1 OR COALESCE(wizard_step, 0) > 6 THEN 1
+                ELSE wizard_step
+            END
+        WHERE id = $subvettore_id
+    ", 'pigliacelli');
+}
 
 if ($login_subvettore === '' || !form_subvettori_email_valida($login_subvettore)) {
     sc_log_add('SUBVETTORI_USER', 'insert: skip utenza (email assente/non valida) sub=' . $subvettore_id);

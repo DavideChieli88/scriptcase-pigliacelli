@@ -1,0 +1,195 @@
+// UAT form_documenti onScriptInit. Incollare tutto l evento.
+// Prefill: bloccato solo se Nuovo arriva da grid_documenti_by_subvettore_id.
+// Staff (gruppi 1/3/5) vede e sceglie il subvettore anche se ha pure il gruppo 2.
+
+/**
+ * form_documenti → onScriptInit
+ *
+ * Da grid_documenti_by_subvettore_id → Nuovo: prefill_subvettore_id in GET/REQUEST
+ * precompila e blocca {subvettore_id}.
+ *
+ * Da grid_documenti (tutti) → Nuovo: nessun prefill → select subvettore editabile.
+ *
+ * IDE: globale prefill_subvettore_id (Integer, default 0, non richiedere a startup).
+ * Se apri con Link→Insert: parametro prefill_subvettore_id = [subvettoreId]
+ * (mai {id} della riga documento).
+ */
+
+sc_select(rs, "SELECT group_id FROM sec_users_groups sug INNER JOIN sec_users su ON su.login = sug.login
+  WHERE su.login = '[usr_login]'
+");
+
+$group_id = 0;
+$hasSubGroup = false;
+$hasStaffGroup = false;
+if ({rs} !== false) {
+    while (!$rs->EOF) {
+        $gid = (int)$rs->fields[0];
+        $group_id = $gid;
+        if ($gid === 2) {
+            $hasSubGroup = true;
+        }
+        if ($gid === 1 || $gid === 3 || $gid === 5) {
+            $hasStaffGroup = true;
+        }
+        $rs->MoveNext();
+    }
+    $rs->Close();
+} else {
+    echo "Errore nella query ";
+}
+
+$isSoloSubvettore = ($hasSubGroup && !$hasStaffGroup);
+if ($isSoloSubvettore) {
+    $group_id = 2;
+    sc_btn_display('new', 'off');
+    sc_btn_display('send_multiple_docs', 'off');
+    sc_field_display({login}, 'off');
+    sc_field_display({subvettore_id}, 'off');
+    {login} = [usr_login];
+} elseif ($hasStaffGroup) {
+    if ($group_id !== 1 && $group_id !== 3 && $group_id !== 5) {
+        $group_id = 1;
+    }
+    sc_field_display({subvettore_id}, 'on');
+}
+
+// La spunta is_not_ok non si usa più: il pulsante Invia per correzione
+// fa lo stesso salvataggio (stato da revisionare + avviso).
+sc_field_display({is_not_ok}, 'off');
+
+$op = '';
+if (isset($this->nmgp_opcao)) {
+    $op = strtolower(trim((string)$this->nmgp_opcao));
+} elseif (isset($_POST['nmgp_opcao'])) {
+    $op = strtolower(trim((string)$_POST['nmgp_opcao']));
+} elseif (isset($_GET['nmgp_opcao'])) {
+    $op = strtolower(trim((string)$_GET['nmgp_opcao']));
+}
+
+$idDoc = isset({id}) ? (int){id} : 0;
+$isInsert = in_array($op, array('novo', 'incluir', 'new', 'insert'), true) || $idDoc <= 0;
+
+// Prefill solo da GET/REQUEST. Nuovo senza parametro azzera il valore rimasto in sessione.
+$lockSubId = 0;
+$prefillFromRequest = false;
+if (isset($_GET['prefill_subvettore_id']) && (int)$_GET['prefill_subvettore_id'] > 0) {
+    $lockSubId = (int)$_GET['prefill_subvettore_id'];
+    $prefillFromRequest = true;
+} elseif (isset($_REQUEST['prefill_subvettore_id']) && (int)$_REQUEST['prefill_subvettore_id'] > 0) {
+    $lockSubId = (int)$_REQUEST['prefill_subvettore_id'];
+    $prefillFromRequest = true;
+}
+if ($isInsert) {
+    if ($prefillFromRequest && $lockSubId > 0) {
+        [prefill_subvettore_id] = $lockSubId;
+    } else {
+        $lockSubId = 0;
+        [prefill_subvettore_id] = 0;
+    }
+}
+
+$docFile = '';
+$docSubId = isset({subvettore_id}) ? (int){subvettore_id} : 0;
+$docLogin = isset({login}) ? trim((string){login}) : '';
+if ($idDoc > 0) {
+    sc_lookup(rsDocOwner, "
+        SELECT COALESCE(file, ''), COALESCE(subvettore_id, 0), COALESCE(login, '')
+        FROM documenti
+        WHERE id = $idDoc
+        LIMIT 1
+    ", 'pigliacelli');
+    if (isset({rsDocOwner[0][0]})) {
+        $docFile = trim((string){rsDocOwner[0][0]});
+        $docSubId = (int){rsDocOwner[0][1]};
+        $docLogin = trim((string){rsDocOwner[0][2]});
+    }
+}
+
+$mySubId = 0;
+$usrLogin = trim((string)[usr_login]);
+if ((int)$group_id === 2 && $usrLogin !== '') {
+    $usrSql = str_replace("'", "''", $usrLogin);
+    sc_lookup(rsDocMySub, "
+        SELECT COALESCE(subvettore_id, 0)
+        FROM sec_users
+        WHERE login = '$usrSql'
+        LIMIT 1
+    ", 'pigliacelli');
+    if (!empty({rsDocMySub[0][0]})) {
+        $mySubId = (int){rsDocMySub[0][0]};
+    }
+}
+$isUploader = (
+    (int)$group_id === 2
+    && (
+        ($docLogin !== '' && strcasecmp($usrLogin, $docLogin) === 0)
+        || ($mySubId > 0 && $docSubId > 0 && $mySubId === $docSubId)
+    )
+);
+// File già caricato: lo modifica solo il subvettore di quel documento.
+$soloLettura = (!$isInsert && $docFile !== '' && !$isUploader);
+
+if ($isInsert) {
+    sc_field_readonly({tipo_documento_id}, 'off');
+    if ($lockSubId > 0) {
+        {subvettore_id} = $lockSubId;
+        sc_field_readonly({subvettore_id}, 'on');
+    } else {
+        sc_field_readonly({subvettore_id}, 'off');
+        sc_field_display({subvettore_id}, 'on');
+    }
+    sc_btn_display('btn_invia_correzione', 'off');
+} else {
+    sc_field_readonly({tipo_documento_id}, 'on');
+    sc_field_readonly({subvettore_id}, 'on');
+    if ((int)$group_id === 2) {
+        sc_btn_display('btn_invia_correzione', 'off');
+    } else {
+        sc_btn_display('btn_invia_correzione', 'on');
+    }
+}
+
+if ($soloLettura) {
+    sc_field_readonly({file}, 'on');
+    sc_field_readonly({data_scadenza}, 'on');
+    sc_field_readonly({stato_documento_id}, 'on');
+    sc_btn_display('update', 'off');
+    sc_btn_display('save', 'off');
+    sc_btn_display('ok', 'off');
+    sc_btn_display('delete', 'off');
+}
+
+// Solo subvettore (group 2): scadenze ANGA / RENTRI / Albo preimpostate e readonly.
+if (!$soloLettura && (int)$group_id === 2) {
+    $tipoFix = isset({tipo_documento_id}) ? (int){tipo_documento_id} : 0;
+    $nomeFix = '';
+    if ($tipoFix > 0) {
+        sc_lookup(rsDocFixInit, "
+            SELECT COALESCE(nome, '') FROM tipi_documento WHERE id = $tipoFix LIMIT 1
+        ", 'pigliacelli');
+        $nomeFix = !empty({rsDocFixInit[0][0]}) ? trim((string){rsDocFixInit[0][0]}) : '';
+    }
+    $nFix = strtolower($nomeFix);
+    $mdFix = '';
+    if ($nFix !== '') {
+        if (strpos($nFix, 'ricevuta pagamento anga') === 0 || strpos($nFix, 'ricevuta pagamento rentri') === 0) {
+            $mdFix = '04-30';
+        } elseif (
+            strpos($nFix, 'ricevuta') !== false
+            && strpos($nFix, 'albo') !== false
+            && strpos($nFix, 'conto terzi') !== false
+        ) {
+            $mdFix = '01-31';
+        }
+    }
+    if ($mdFix !== '') {
+        $yFix = (int)date('Y');
+        $scadFix = sprintf('%04d-%s', $yFix, $mdFix);
+        if (date('Y-m-d') >= $scadFix) {
+            $scadFix = sprintf('%04d-%s', $yFix + 1, $mdFix);
+        }
+        {data_scadenza} = $scadFix;
+        sc_field_readonly({data_scadenza}, 'on');
+    }
+}

@@ -2,7 +2,30 @@ sc_lookup(grId, "SELECT group_id FROM sec_users_groups sug INNER JOIN sec_users 
   WHERE su.login = '[usr_login]'
 ");
 
-$group_id = {grId[0][0]};
+// Stessa regola di onScriptInit: se l'utente ha anche un gruppo staff (1/3/5),
+// non vale come solo subvettore. La prima riga del lookup è spesso il group_id 2
+// e in UAT il rifiuto non partiva (niente stato 3, niente mail, niente notifica).
+$group_id = 0;
+$hasSubGroup = false;
+$hasStaffGroup = false;
+if (isset({grId[0][0]})) {
+    foreach ({grId} as $grRow) {
+        $gid = (int)$grRow[0];
+        if ($gid === 2) {
+            $hasSubGroup = true;
+        }
+        if ($gid === 1 || $gid === 3 || $gid === 5) {
+            $hasStaffGroup = true;
+            $group_id = $gid;
+        }
+    }
+}
+if ($hasStaffGroup && $group_id === 0) {
+    $group_id = 1;
+}
+if (!$hasStaffGroup && $hasSubGroup) {
+    $group_id = 2;
+}
 
 if (!function_exists('form_docs_email_pulisci')) {
     function form_docs_email_pulisci($email)
@@ -598,14 +621,31 @@ if ($isUploadSubvettore) {
 }
 
 // Operatore/admin segna da correggere: notifica + mail al subvettore.
-// Il pulsante Invia per correzione lascia il cookie e salva: stesso ramo della vecchia spunta.
+// Il pulsante PHP (ajax) mette il flag in sessione, poi lancia il salvataggio.
 // statoDoc !== 3 evita di ripetere se è già "da revisionare".
-$forzaCorrezione = (!empty($_COOKIE['doc_invia_correzione']) && (string)$_COOKIE['doc_invia_correzione'] === '1');
-if ($forzaCorrezione) {
+$sessCorr = (isset($_SESSION['doc_invia_correzione']) && (string)$_SESSION['doc_invia_correzione'] === '1');
+$cookieCorr = (!empty($_COOKIE['doc_invia_correzione']) && (string)$_COOKIE['doc_invia_correzione'] === '1');
+$postCorr = (isset($_POST['doc_invia_correzione']) && trim((string)$_POST['doc_invia_correzione']) === '1');
+$postNotOk = (isset($_POST['is_not_ok']) && trim((string)$_POST['is_not_ok']) === '1');
+$forzaCorrezione = ($sessCorr || $cookieCorr || $postCorr || $postNotOk || ((int){is_not_ok} === 1));
+unset($_SESSION['doc_invia_correzione']);
+if ($cookieCorr) {
     setcookie('doc_invia_correzione', '', time() - 3600, '/');
     unset($_COOKIE['doc_invia_correzione']);
 }
-if (((int){is_not_ok} === 1 || $forzaCorrezione) && (int)$group_id !== 2 && (int)$statoDoc !== 3) {
+if ($forzaCorrezione && ((int)$group_id === 2 || (int)$statoDoc === 3)) {
+    sc_log_add(
+        'MAIL_DOCS',
+        'onAfterUpdate doc=' . (int)$docId
+            . ' — correzione NON inviata group=' . (int)$group_id
+            . ' stato=' . (int)$statoDoc
+            . ' sess=' . ($sessCorr ? '1' : '0')
+            . ' post=' . ($postCorr ? '1' : '0')
+            . ' is_not_ok=' . ($postNotOk ? '1' : '0')
+            . ' cookie=' . ($cookieCorr ? '1' : '0')
+    );
+}
+if ($forzaCorrezione && (int)$group_id !== 2 && (int)$statoDoc !== 3) {
 
     sc_log_add('MAIL_DOCS', "onAfterUpdate doc=$docId — revisione attiva intestatario=$intestatario staff=$usrLogin");
 

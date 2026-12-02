@@ -5,8 +5,28 @@
  * altri gruppi: subvettore_id obbligatorio.
  */
 
-sc_lookup(rsGrp, "SELECT group_id FROM sec_users_groups WHERE login = '[usr_login]' LIMIT 1");
-$groupId = !empty({rsGrp[0][0]}) ? (int){rsGrp[0][0]} : 0;
+sc_lookup(rsGrp, "SELECT group_id FROM sec_users_groups WHERE login = '[usr_login]'");
+$groupId = 0;
+$hasSubGroupVal = false;
+$hasStaffGroupVal = false;
+if (isset({rsGrp[0][0]})) {
+    foreach({rsGrp} as $grpRow) {
+        $gidVal = (int)$grpRow[0];
+        if ($gidVal === 2) {
+            $hasSubGroupVal = true;
+        }
+        if ($gidVal === 1 || $gidVal === 3 || $gidVal === 5) {
+            $hasStaffGroupVal = true;
+            $groupId = $gidVal;
+        }
+    }
+}
+if ($hasStaffGroupVal && $groupId === 0) {
+    $groupId = 1;
+}
+if (!$hasStaffGroupVal && $hasSubGroupVal) {
+    $groupId = 2;
+}
 
 $scadReadonlyFissa = false;
 if ($groupId === 2) {
@@ -25,13 +45,13 @@ if ($groupId === 2) {
     if ($codiceFixVal !== '') {
         if (strpos($codiceFixVal, 'anga_ricevuta_') === 0 || strpos($codiceFixVal, 'rentri_ricevuta') === 0) {
             $mdFixVal = '04-30';
-        } elseif (strpos($codiceFixVal, 'albo_ricevuta') === 0) {
+        } elseif(strpos($codiceFixVal, 'albo_ricevuta') === 0) {
             $mdFixVal = '01-31';
         }
-    } elseif ($nFixVal !== '') {
+    } elseif($nFixVal !== '') {
         if (strpos($nFixVal, 'ricevuta pagamento anga') === 0 || strpos($nFixVal, 'ricevuta pagamento rentri') === 0) {
             $mdFixVal = '04-30';
-        } elseif (
+        } elseif(
             strpos($nFixVal, 'ricevuta') !== false
             && strpos($nFixVal, 'albo') !== false
             && strpos($nFixVal, 'conto terzi') !== false
@@ -87,7 +107,13 @@ if ($docIdLock > 0) {
             || ($mySubLock > 0 && $subLock > 0 && $mySubLock === $subLock)
         )
     );
-    $forzaCorrezione = (!empty($_COOKIE['doc_invia_correzione']) && (string)$_COOKIE['doc_invia_correzione'] === '1');
+    $forzaCorrezione = (
+        (isset($_SESSION['doc_invia_correzione']) && (string)$_SESSION['doc_invia_correzione'] === '1')
+        || (!empty($_COOKIE['doc_invia_correzione']) && (string)$_COOKIE['doc_invia_correzione'] === '1')
+        || (isset($_POST['doc_invia_correzione']) && trim((string)$_POST['doc_invia_correzione']) === '1')
+        || (isset($_POST['is_not_ok']) && trim((string)$_POST['is_not_ok']) === '1')
+        || ((int){is_not_ok} === 1)
+    );
     if ($fileLock !== '' && !$isUploaderLock && !$forzaCorrezione) {
         sc_error_message('Documento caricato dal subvettore: non modificabile.');
         return;
@@ -106,7 +132,7 @@ if ($groupId === 2) {
 
     $hasFile = trim((string){file}) !== '';
     if (!$hasFile && !empty($_FILES)) {
-        foreach ($_FILES as $up) {
+        foreach($_FILES as $up) {
             if (!empty($up['name'])) {
                 $hasFile = true;
                 break;
@@ -122,7 +148,7 @@ if ($groupId === 2) {
     }
 
     if (!empty($err)) {
-        sc_error_message('Obbligatorio: ' . implode(' e ', $err) . '.');
+        sc_error_message('Obbligatorio: '.implode(' e ', $err). '.');
     }
     return;
 }

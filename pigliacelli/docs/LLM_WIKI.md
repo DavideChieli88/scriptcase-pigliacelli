@@ -3,21 +3,22 @@
 Wiki operativa per agenti/LLM. Aggiornare quando cambiano requisiti o naming.
 
 **Gerarchia requisiti (prevale dall’alto):**
-1. `pigliacelli_briefing_sal_2026-11-17.md` — call 17/11: **mantenere doppio invio**; appendici/label/Marcello/sync già ok; QA griglie (case-insensitive, filtri, no Id); NEW documenti PGL visione/firma + template contratto HTML (`{{campo}}`, edit pre-invio, firme ogni volta); target **metà dicembre**
-2. `attivita_modulo_2_2026-11-11.md` — backlog Modulo 2 (aggiornato post call 17/11)
-3. `mail_cliente_osservazioni_2026-11-06.md` — Marcello=`group_id` 5 solo firme; appendici firma Marcello+Flavia; n° contratto; ~~un solo invio~~ → **rivisto 17/11: doppio invio resta**; Appendice#N; template self-service
-4. `pigliacelli_briefing_sal_2026-10-30.md` — call Erik: sync anagrafica insert/update vs impianto ~100; pulsanti in basso; scadenze readonly; upload Manuale UI; ottimizzare sync tratte; UAT notifiche; punti 5–6 Flavia → martedì
-5. `mail_flavia_prova_2026-10-29.md` — sync≠tratta, toolbar wizard, scadenze ANGA/RENTRI/Albo readonly, Manuale in firma, campanella fine wizard, Doc/Tratte PGL, preview+invio contratto; note su cosa non torna
-6. `mail_flavia_prova_2026-10-19.md` — PEC, assicurazione mezzo, Albo Gestori e ricevuta ANGA al 30 aprile sono nel codice; restano date passate, scadenze obbligatorie, documenti autista in DOCUMENTAZIONE, tendine PGL
-7. `pigliacelli_briefing_sal_2026-10-21.md` — tariffa cliente da `T2ViaggiClienti.IMPORTO_TOTALE`, prova Sgam 99001, prezzo unitario vs totale viaggio; sola lettura documenti, invio per correzione, niente modifica dopo la firma
-8. `pigliacelli_briefing_sal_2026-10-13.md` — vista contratto, review solo tratte, modale rappresentante, griglia documenti, blocco wizard
-9. `pigliacelli_briefing_sal_2026-09-30.md` — test wizard, sync SGA spezzata, firma contratti solo tratte
-10. `pigliacelli_briefing_sal_2026-09-28.md` — fix wizard; ANGA/RENTRI: flag sul mezzo, file nello step documenti
-11. `chiarimento_anga_rentri_2026-09-17.md` — nomi, cardinalità, scadenze (dove i file si caricano prevale il 28/09)
-12. `pigliacelli_briefing_sal_2026-09-16.md`
-13. `pigliacelli_briefing_sal_2026-07-21.md`
-14. `requisiti_pigliacelli_validazione_2026-07.md`
-15. `docs_elenco_documenti_subvettori.md` · `modello_flag_documenti.md`
+1. `mail_flavia_risposta_2026-12-02.md` — risposta di Flavia alla mail Erik 23/11 (testo acquisito il 02/12). **Riaperto:** il nome «Appendice X al Contratto Y» non è ovunque (portale e mail al vettore: ancora Allegato A / Contratto#). **Nuovo:** PEC contratto `pigliacelli.marcello@pec.pigliacelli.it` + OTP Marcello; PEC appendici `vettori@pec.pigliacelli.it` + OTP su numero ancora da comunicare (firma sempre Marcello); modificare anche le appendici, non solo il contratto; una sola mail di firma a Marcello (oggi ne arrivano due, «subvettore» e ragione sociale). **Aperto, non deciso:** sync appendici anche se la tariffa scende; doppio invio solo sul contratto? Test cliente citati da Erik: **21/12**
+2. `pigliacelli_briefing_sal_2026-11-17.md` — call 17/11: **mantenere doppio invio** (Flavia il 02/12 chiede solo se vale solo per il contratto); label appendici data per fatta, **riaperta** dalla mail Flavia; QA griglie; NEW documenti PGL visione/firma + template contratto HTML. L’editor «solo contratto» è superato dalla mail Flavia (anche le appendici). Target metà dicembre, mail Erik 23/11: **21/12**
+3. `attivita_modulo_2_2026-11-11.md` — backlog Modulo 2 (aggiornato post call 17/11)
+4. `mail_cliente_osservazioni_2026-11-06.md` — Marcello=`group_id` 5 solo firme; appendici firma Marcello+Flavia; n° contratto; ~~un solo invio~~ → **rivisto 17/11: doppio invio resta**; Appendice#N; template self-service
+5. `pigliacelli_briefing_sal_2026-10-30.md` — call Erik: sync anagrafica insert/update vs impianto ~100; pulsanti in basso; scadenze readonly; upload Manuale UI; ottimizzare sync tratte; UAT notifiche; punti 5–6 Flavia → martedì
+6. `mail_flavia_prova_2026-10-29.md` — sync≠tratta, toolbar wizard, scadenze ANGA/RENTRI/Albo readonly, Manuale in firma, campanella fine wizard, Doc/Tratte PGL, preview+invio contratto; note su cosa non torna
+7. `mail_flavia_prova_2026-10-19.md` — PEC, assicurazione mezzo, Albo Gestori e ricevuta ANGA al 30 aprile sono nel codice; restano date passate, scadenze obbligatorie, documenti autista in DOCUMENTAZIONE, tendine PGL
+8. `pigliacelli_briefing_sal_2026-10-21.md` — tariffa cliente da `T2ViaggiClienti.IMPORTO_TOTALE`, prova Sgam 99001, prezzo unitario vs totale viaggio; sola lettura documenti, invio per correzione, niente modifica dopo la firma
+9. `pigliacelli_briefing_sal_2026-10-13.md` — vista contratto, review solo tratte, modale rappresentante, griglia documenti, blocco wizard
+10. `pigliacelli_briefing_sal_2026-09-30.md` — test wizard, sync SGA spezzata, firma contratti solo tratte
+11. `pigliacelli_briefing_sal_2026-09-28.md` — fix wizard; ANGA/RENTRI: flag sul mezzo, file nello step documenti
+12. `chiarimento_anga_rentri_2026-09-17.md` — nomi, cardinalità, scadenze (dove i file si caricano prevale il 28/09)
+13. `pigliacelli_briefing_sal_2026-09-16.md`
+14. `pigliacelli_briefing_sal_2026-07-21.md`
+15. `requisiti_pigliacelli_validazione_2026-07.md`
+16. `docs_elenco_documenti_subvettori.md` · `modello_flag_documenti.md`
 
 ---
 
@@ -158,4 +159,4 @@ Rif. ufficiali: [Events](https://www.scriptcase.net/docs/en_us/v9/manual/06-appl
 
 Quando chiudi un task rilevante: aggiorna la sezione interessata + data in coda. Non duplicare interi briefing: linka il file fonte.
 
-*Ultimo aggiornamento: 2026-12-01. form_tipi_documento onAfterInsert assegna codice dal nome se è vuoto.*
+*Ultimo aggiornamento: 2026-12-02. Mail Flavia in `mail_flavia_risposta_2026-12-02.md`. Il rifiuto documento (Invia per correzione su `form_documenti`) manda già mail e notifica: in locale funziona; la segnalazione di Flavia non corrisponde a questo codice.*

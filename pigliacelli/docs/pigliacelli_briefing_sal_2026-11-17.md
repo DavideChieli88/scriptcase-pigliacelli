@@ -8,6 +8,8 @@ Vedi anche: [`attivita_modulo_2_2026-11-11.md`](attivita_modulo_2_2026-11-11.md)
 
 Call di allineamento su mail Marcoccia (06/11), bugfix griglie/sync e **due NEW** (documenti PGL→subv + template contratto HTML). Scadenza indicativa nuove: **metà dicembre** (≈17–21/12).
 
+**Dopo questa call:** risposta di Flavia alla mail Erik del 23/11, acquisita il 02/12 (`mail_flavia_risposta_2026-12-02.md`). Riaperte la denominazione appendici (D2) e lo scope «editor solo contratto» (D10): chiede di modificare anche le appendici. PEC distinte per contratto e appendici. Il doppio invio (D1) non è revocato: chiede solo se vale solo per il contratto.
+
 ---
 
 ## Riepilogo call
@@ -28,7 +30,7 @@ Call di allineamento su mail Marcoccia (06/11), bugfix griglie/sync e **due NEW*
 | # | Decisione |
 |---|-----------|
 | D1 | **Mantenere il doppio invio** nel flusso (non eliminarlo come da mail 06/11 §4) |
-| D2 | Denominazione appendici: **Appendice #N al contratto #Q** (uniforme mail/PDF/testo) — già implementata |
+| D2 | Denominazione appendici: **Appendice #N al contratto #Q** (uniforme mail/PDF/testo) — in call data per fatta. **02/12:** Flavia dice che in portale e nella mail al vettore resta Allegato A o Contratto# |
 | D3 | Committente: **solo notifiche firma**; reinvio link sollecito ok — già implementato |
 | D4 | Flavia: abilitare firma con **permessi ruolo committente**; nome legale invariato (ADB/settings) |
 | D5 | QA completa griglie: ricerca rapida + filtri avanzati coerenti; rimuovere Id superfluo; fix case-insensitive dove manca |
@@ -36,7 +38,7 @@ Call di allineamento su mail Marcoccia (06/11), bugfix griglie/sync e **due NEW*
 | D7 | Nuova sottosezione Documentazione: PDF da PGL con flag **presa visione** \| **firma** (+ UI riquadri se firma) |
 | D8 | Template contratto: editor HTML + sezione template + edit pre-invio + firme dinamiche post-modifica |
 | D9 | Target consegna NEW (+ fix residui): **metà dicembre 2026** |
-| D10 | Editor HTML solo per **contratti**, non altri documenti aziendali (privacy/231) salvo nuove richieste |
+| D10 | Editor HTML solo per **contratti**, non privacy/231. **02/12:** Flavia chiede di poter modificare anche le appendici (adeguamenti di legge). Privacy/231/manuale restano fuori |
 
 ---
 

@@ -1,0 +1,145 @@
+// UAT form_documenti onValidate — copia pre-N2 + fix rifiuto (gruppi staff e flag nel POST).
+// Incollare tutto l'evento su form_documenti in UAT.
+
+/**
+ * form_documenti → onValidate
+ * group_id = 2: file + data_scadenza obbligatori.
+ * altri gruppi: subvettore_id obbligatorio (login risolto in onBeforeInsert/Update).
+ *
+ * Solo subvettore: forza scadenze ANGA/RENTRI 30/04 e Albo 31/01.
+ */
+
+sc_lookup(rsGrp, "SELECT group_id FROM sec_users_groups WHERE login = '[usr_login]'");
+$groupId = 0;
+$hasSubGroupVal = false;
+$hasStaffGroupVal = false;
+if (isset({rsGrp[0][0]})) {
+    foreach ({rsGrp} as $grpRow) {
+        $gidVal = (int)$grpRow[0];
+        if ($gidVal === 2) {
+            $hasSubGroupVal = true;
+        }
+        if ($gidVal === 1 || $gidVal === 3 || $gidVal === 5) {
+            $hasStaffGroupVal = true;
+            $groupId = $gidVal;
+        }
+    }
+}
+if ($hasStaffGroupVal && $groupId === 0) {
+    $groupId = 1;
+}
+if (!$hasStaffGroupVal && $hasSubGroupVal) {
+    $groupId = 2;
+}
+
+if ($groupId === 2) {
+    $tipoFixVal = isset({tipo_documento_id}) ? (int){tipo_documento_id} : 0;
+    $nomeFixVal = '';
+    if ($tipoFixVal > 0) {
+        sc_lookup(rsDocFixVal, "
+            SELECT COALESCE(nome, '') FROM tipi_documento WHERE id = $tipoFixVal LIMIT 1
+        ", 'pigliacelli');
+        $nomeFixVal = !empty({rsDocFixVal[0][0]}) ? trim((string){rsDocFixVal[0][0]}) : '';
+    }
+    $nFixVal = strtolower($nomeFixVal);
+    $mdFixVal = '';
+    if ($nFixVal !== '') {
+        if (strpos($nFixVal, 'ricevuta pagamento anga') === 0 || strpos($nFixVal, 'ricevuta pagamento rentri') === 0) {
+            $mdFixVal = '04-30';
+        } elseif (
+            strpos($nFixVal, 'ricevuta') !== false
+            && strpos($nFixVal, 'albo') !== false
+            && strpos($nFixVal, 'conto terzi') !== false
+        ) {
+            $mdFixVal = '01-31';
+        }
+    }
+    if ($mdFixVal !== '') {
+        $yFixVal = (int)date('Y');
+        $scadFixVal = sprintf('%04d-%s', $yFixVal, $mdFixVal);
+        if (date('Y-m-d') >= $scadFixVal) {
+            $scadFixVal = sprintf('%04d-%s', $yFixVal + 1, $mdFixVal);
+        }
+        {data_scadenza} = $scadFixVal;
+    }
+}
+
+$docIdLock = isset({id}) ? (int){id} : 0;
+$fileLock = '';
+if ($docIdLock > 0) {
+    sc_lookup(rsDocLock, "
+        SELECT COALESCE(file, ''), COALESCE(subvettore_id, 0), COALESCE(login, '')
+        FROM documenti
+        WHERE id = $docIdLock
+        LIMIT 1
+    ", 'pigliacelli');
+    $fileLock = isset({rsDocLock[0][0]}) ? trim((string){rsDocLock[0][0]}) : '';
+    $subLock = isset({rsDocLock[0][1]}) ? (int){rsDocLock[0][1]} : 0;
+    $loginLock = isset({rsDocLock[0][2]}) ? trim((string){rsDocLock[0][2]}) : '';
+    $usrLock = trim((string)[usr_login]);
+    $mySubLock = 0;
+    if ($groupId === 2 && $usrLock !== '') {
+        $usrLockSql = str_replace("'", "''", $usrLock);
+        sc_lookup(rsDocLockSub, "
+            SELECT COALESCE(subvettore_id, 0)
+            FROM sec_users
+            WHERE login = '$usrLockSql'
+            LIMIT 1
+        ", 'pigliacelli');
+        if (!empty({rsDocLockSub[0][0]})) {
+            $mySubLock = (int){rsDocLockSub[0][0]};
+        }
+    }
+    $isUploaderLock = (
+        $groupId === 2
+        && (
+            ($loginLock !== '' && strcasecmp($usrLock, $loginLock) === 0)
+            || ($mySubLock > 0 && $subLock > 0 && $mySubLock === $subLock)
+        )
+    );
+    $forzaCorrezione = (
+        (isset($_SESSION['doc_invia_correzione']) && (string)$_SESSION['doc_invia_correzione'] === '1')
+        || (!empty($_COOKIE['doc_invia_correzione']) && (string)$_COOKIE['doc_invia_correzione'] === '1')
+        || (isset($_POST['doc_invia_correzione']) && trim((string)$_POST['doc_invia_correzione']) === '1')
+        || (isset($_POST['is_not_ok']) && trim((string)$_POST['is_not_ok']) === '1')
+        || ((int){is_not_ok} === 1)
+    );
+    if ($fileLock !== '' && !$isUploaderLock && !$forzaCorrezione) {
+        sc_error_message('Documento caricato dal subvettore: non modificabile.');
+        return;
+    }
+}
+
+if ($groupId === 2) {
+    $err = array();
+
+    if (empty({data_scadenza}) || {data_scadenza} == 'null') {
+        $err[] = 'data di scadenza';
+    }
+
+    $hasFile = trim((string){file}) !== '';
+    if (!$hasFile && !empty($_FILES)) {
+        foreach ($_FILES as $up) {
+            if (!empty($up['name'])) {
+                $hasFile = true;
+                break;
+            }
+        }
+    }
+    // In modifica {file} arriva vuoto se non si ricarica: vale il file già in tabella.
+    if (!$hasFile && $fileLock !== '') {
+        $hasFile = true;
+    }
+    if (!$hasFile) {
+        $err[] = 'file';
+    }
+
+    if (!empty($err)) {
+        sc_error_message('Obbligatorio: ' . implode(' e ', $err) . '.');
+    }
+    return;
+}
+
+if ((int){subvettore_id} <= 0) {
+    sc_error_message('Obbligatorio: subvettore.');
+}

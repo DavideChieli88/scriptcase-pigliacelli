@@ -1185,20 +1185,36 @@ window.BPF_CFG = <?php echo $cfgJson; ?>;
     };
   }
 
+  var edgeMm = 2;
+
+  function clampBoxMm(page, x, y, w, h) {
+    var mm = pageMmOf(page);
+    var m = edgeMm;
+    if (mm.w < m * 2 + 8 || mm.h < m * 2 + 6) {
+      m = 0;
+    }
+    w = Math.min(Math.max(4, w), Math.max(4, mm.w - m * 2));
+    h = Math.min(Math.max(3, h), Math.max(3, mm.h - m * 2));
+    x = Math.min(Math.max(m, x), mm.w - m - w);
+    y = Math.min(Math.max(m, y), mm.h - m - h);
+    return { x: x, y: y, w: w, h: h };
+  }
+
   function cssToMm(page, left, top, width, height) {
     var pv = pageViews[page];
     if (!pv || !pv.cssW || !pv.cssH) {
-      return { x: 0, y: 0, w: defW, h: defH };
+      return clampBoxMm(page, 0, 0, defW, defH);
     }
     var mm = pageMmOf(page);
     // Niente floor 13.1mm qui: era il min EasyGN e al reload "rigonfiava" i box ristretti.
     // L'altezza minima API (37pt ≈ 13.1mm) si applica in easygn_start_wf in invio.
-    return {
-      x: Math.max(0, (left / pv.cssW) * mm.w),
-      y: Math.max(0, (top / pv.cssH) * mm.h),
-      w: Math.max(4, (width / pv.cssW) * mm.w),
-      h: Math.max(3, (height / pv.cssH) * mm.h)
-    };
+    return clampBoxMm(
+      page,
+      (left / pv.cssW) * mm.w,
+      (top / pv.cssH) * mm.h,
+      Math.max(4, (width / pv.cssW) * mm.w),
+      Math.max(3, (height / pv.cssH) * mm.h)
+    );
   }
 
   function syncBoxDom(b) {
@@ -1271,10 +1287,9 @@ window.BPF_CFG = <?php echo $cfgJson; ?>;
       pv.layer.appendChild(el);
       currentPage = page;
     }
-    el.style.left = left + 'px';
-    el.style.top = top + 'px';
     var mm = cssToMm(page, left, top, w, h);
     box.x = mm.x; box.y = mm.y; box.w = mm.w; box.h = mm.h;
+    syncBoxDom(box);
   }
 
   function bindInteract(el, box) {
@@ -1311,10 +1326,9 @@ window.BPF_CFG = <?php echo $cfgJson; ?>;
             w = Math.min(w, pv.cssW - left);
             h = Math.min(h, pv.cssH - top);
           }
-          el.style.width = w + 'px';
-          el.style.height = h + 'px';
           var mm = cssToMm(box.page, left, top, w, h);
           box.x = mm.x; box.y = mm.y; box.w = mm.w; box.h = mm.h;
+          syncBoxDom(box);
         }
       },
       modifiers: [
@@ -1362,12 +1376,13 @@ window.BPF_CFG = <?php echo $cfgJson; ?>;
       toast('Pagina non pronta');
       return;
     }
+    var fit = clampBoxMm(page, x, y, w, Math.max(3, h));
     var b = {
       id: 'box-' + (boxSeq++),
       role: role,
       label: label,
       page: page,
-      x: x, y: y, w: w, h: Math.max(3, h)
+      x: fit.x, y: fit.y, w: fit.w, h: fit.h
     };
     boxes.push(b);
     renderBox(b);
@@ -1402,6 +1417,8 @@ window.BPF_CFG = <?php echo $cfgJson; ?>;
     var visuals = { vettore: [], committente: [] };
     boxes.forEach(function (b) {
       if (!visuals[b.role]) visuals[b.role] = [];
+      var fit = clampBoxMm(b.page, b.x, b.y, b.w, b.h);
+      b.x = fit.x; b.y = fit.y; b.w = fit.w; b.h = fit.h;
       visuals[b.role].push({
         page: b.page,
         x: round2(b.x),
