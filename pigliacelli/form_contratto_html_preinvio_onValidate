@@ -62,8 +62,8 @@ sc_lookup(rsPreValTipo, "
 ", 'pigliacelli');
 $tipoId = !empty({rsPreValTipo[0][0]}) ? (int){rsPreValTipo[0][0]} : 1;
 $statoId = !empty({rsPreValTipo[0][1]}) ? (int){rsPreValTipo[0][1]} : 0;
-if ($tipoId !== 1) {
-    sc_error_message('Solo contratti quadro (tipo 1).');
+if ($tipoId !== 1 && $tipoId !== 2 && $tipoId !== 3) {
+    sc_error_message('Il pre-invio vale per il contratto quadro e per le appendici (tipi 1, 2 e 3).');
     return;
 }
 if ($statoId > 2) {

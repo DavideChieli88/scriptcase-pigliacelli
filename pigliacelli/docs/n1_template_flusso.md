@@ -29,8 +29,9 @@ Firme di default: `contratti_template.sign_boxes_json` (`migration_n1_template_s
 | `grid_contratti_template` / `form_contratti_template` | CRUD master (HTML Editor) + pulsante firme di default |
 | `control_nuovo_contratto_quadro` | Select **subvettore** + select **template** |
 | `nuovo_contratto_quadro` | Crea contratto + salva `template_id` + copia HTML in snapshot |
-| `form_contratto_html_preinvio` | Pre-invio: template + edit snapshot → PDF + firme → PEC |
-| `nuovo_contratto_vettore` | PDF: `html_body_snapshot` → template master → file Word → plain; placeholder `{{...}}` |
+| `form_contratto_html_preinvio` | Pre-invio tipo 1, 2 e 3: template + edit snapshot → PDF + firme → PEC |
+| `nuovo_contratto_vettore` | PDF tipo 1: `html_body_snapshot` → template master → file Word → plain; placeholder `{{...}}` |
+| `variazione_contratto` | PDF tipo 2/3: HTML sopra e sotto `{{tabella_tratte}}`; tabella e firme in calce restano nel report |
 
 ## Lookup template (campo Control)
 

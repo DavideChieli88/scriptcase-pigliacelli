@@ -1,9 +1,9 @@
 # Setup — Pre-invio template contratto (N1)
 
 Flusso:
-`send_magic_link_to_subvector` → **form_contratto_html_preinvio** → PDF (`nuovo_contratto_vettore` auto_save) → **blank_posiziona_firme_pdf** → **send_magic_link** (PEC).
+`send_magic_link_to_subvector` → **form_contratto_html_preinvio** → PDF (`nuovo_contratto_vettore` per il tipo 1, `variazione_contratto` per i tipi 2 e 3) → **blank_posiziona_firme_pdf** → **send_magic_link** (PEC).
 
-Prerequisiti DB: `migration_n1_contratti_template_min.sql` + `migration_n1_template_scelta_contratto.sql` + `migration_n1_template_sign_boxes.sql`.
+Prerequisiti DB: `migration_n1_contratti_template_min.sql` + `migration_n1_template_scelta_contratto.sql` + `migration_n1_template_sign_boxes.sql` + `migration_n1_template_appendici.sql`.
 
 ## 1) Form — `form_contratto_html_preinvio`
 
@@ -16,6 +16,10 @@ Prerequisiti DB: `migration_n1_contratti_template_min.sql` + `migration_n1_templ
      SELECT id, nome
      FROM contratti_template
      WHERE attivo = 1
+       AND CASE
+             WHEN {tipo_contratto_id} IN (2, 3) THEN tipo_contratto_id IN (2, 3)
+             ELSE tipo_contratto_id = 1
+           END
      ORDER BY is_default DESC, nome ASC
      ```
    - `html_body_snapshot` — **HTML Editor** (Save HTML tags ON)
@@ -37,7 +41,7 @@ Prerequisiti DB: `migration_n1_contratti_template_min.sql` + `migration_n1_templ
 
 1. Action Bar: bottone **PHP** (non più Link diretto a `send_magic_link`)
 2. Codice: `grid_contratti_btn_send_magic_link_to_subvector`
-3. Tipo 1 → apre la form; tipo 2/3 → `send_magic_link` come prima
+3. Tipi 1, 2 e 3 aprono la form. Il tipo 2/3 genera il PDF con `variazione_contratto`: il token `{{tabella_tratte}}` è il punto della tabella di sistema. Il blocco firme in calce resta nel report.
 
 ## 3) Blank firme
 

@@ -153,7 +153,7 @@ if (
 // stati_contratti (ID fissi):
 // 1 Da inviare al subvettore
 // 2 Inviato al subvettore
-// 3 Accettato dal subvettore (ex Compilato)
+// 3 Compilato dal subvettore
 // 4 In attesa della firma subvettore
 // 5 In attesa della firma committente
 // 6 Completato
@@ -179,7 +179,7 @@ switch ($stato) {
         sc_actionbar_hide("resend_committente_sign_link");
         break;
 
-    case 3: // Accettato dal subvettore — revisione admin + avvio firma
+    case 3: // Compilato dal subvettore — revisione admin + avvio firma
         sc_actionbar_show("select_new_contract");
         sc_actionbar_hide("show_contract_signed");
         sc_actionbar_show("send_contract_to_sign");
@@ -213,3 +213,38 @@ switch ($stato) {
         sc_actionbar_hide("resend_committente_sign_link");
         break;
 }
+
+// Colonna testo etichetta_contratto (virtuale, senza lookup). tipo_contratto_id resta l'id.
+$gcTipo = isset({tipo_contratto_id}) ? (int){tipo_contratto_id} : 0;
+$gcLabel = 'Contratto #' . (int)$contrattoIdGrid;
+if (($gcTipo === 2 || $gcTipo === 3) && $subvettoreIdGrid > 0) {
+    $gcQuadro = (int)$contrattoIdGrid;
+    sc_lookup(rsGcQuadroLbl, "
+        SELECT c.id
+        FROM contratti c
+        INNER JOIN subvettori_contratti sc ON sc.contratto_id = c.id
+        WHERE sc.subvettore_id = " . (int)$subvettoreIdGrid . "
+          AND c.tipo_contratto_id = 1
+        ORDER BY c.id ASC
+        LIMIT 1
+    ", 'pigliacelli');
+    if (!empty({rsGcQuadroLbl[0][0]})) {
+        $gcQuadro = (int){rsGcQuadroLbl[0][0]};
+    }
+    $gcN = 1;
+    sc_lookup(rsGcAppLbl, "
+        SELECT COUNT(DISTINCT c.id)
+        FROM contratti c
+        INNER JOIN subvettori_contratti sc ON sc.contratto_id = c.id
+        WHERE sc.subvettore_id = " . (int)$subvettoreIdGrid . "
+          AND c.tipo_contratto_id IN (2, 3)
+          AND c.id <= " . (int)$contrattoIdGrid . "
+    ", 'pigliacelli');
+    if (!empty({rsGcAppLbl[0][0]}) && (int){rsGcAppLbl[0][0]} > 0) {
+        $gcN = (int){rsGcAppLbl[0][0]};
+    }
+    $gcLabel = 'Appendice #' . $gcN . ' al contratto #' . $gcQuadro;
+}
+{etichetta_contratto} = '<div style="text-align:left;width:100%">'
+    . htmlspecialchars($gcLabel, ENT_QUOTES, 'UTF-8')
+    . '</div>';

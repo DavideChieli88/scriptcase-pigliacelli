@@ -478,9 +478,6 @@ $keepId = isset($_SESSION['form_sub_keep_id']) ? (int)$_SESSION['form_sub_keep_i
 if ($subvettore_id > 0 && $keepId === $subvettore_id) {
     $keepComplete = (int)$_SESSION['form_sub_keep_complete'];
     $keepStep = (int)$_SESSION['form_sub_keep_step'];
-    if ($keepStep < 1 || $keepStep > 6) {
-        $keepStep = 1;
-    }
     $loginCambiato = form_subvettori_mail_cambiata();
     $keepMail = trim((string)$_SESSION['form_sub_keep_mail']);
     if ($loginCambiato || $keepMail === '' || strcasecmp($keepMail, 'null') === 0 || strpos($keepMail, '0000-00-00') === 0) {
@@ -506,4 +503,5 @@ if ($subvettore_id > 0 && $keepId === $subvettore_id) {
             . ($loginCambiato ? ' (login cambiato)' : '')
     );
 }
-unset($_SESSION['form_sub_keep_id'], $_SESSION['form_sub_keep_mail'], $_SESSION['form_sub_keep_complete'], $_SESSION['form_sub_keep_step']);
+// Non cancellare la sessione qui: onAfterInsert puo' partire dopo e,
+// senza questi valori, azzera di nuovo wizard e credenziali.

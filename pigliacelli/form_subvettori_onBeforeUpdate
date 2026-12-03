@@ -24,49 +24,63 @@ if ([glo_sub_login_subvettore_changed] === '1') {
     }
 }
 
-// La form riscrive anche i campi non toccati. Se wizard_step / wizard_complete /
-// mail_credenziali_inviata_at sono vuoti in pagina, il salvataggio della sola PEC
-// li riporta a 1 / 0 / NULL e il pulsante credenziali riappare.
-// Li rileggiamo dal DB e li rimettiamo sul record prima dell'UPDATE.
+// Ogni salvataggio rimanda wizard_step / wizard_complete / mail_credenziali_inviata_at
+// con il default del campo (1 / 0 / vuoto), anche se non li hai toccati.
+// Nel log Scriptcase sono i valori "(old)". Sono già in memoria: non rileggere il DB,
+// perché onAfterInsert può averli già azzerati.
 $_SESSION['form_sub_keep_id'] = 0;
 $_SESSION['form_sub_keep_mail'] = '';
 $_SESSION['form_sub_keep_complete'] = 0;
-$_SESSION['form_sub_keep_step'] = 1;
+$_SESSION['form_sub_keep_step'] = 0;
 
 $subIdKeep = isset({id}) ? (int){id} : 0;
-if ($subIdKeep > 0) {
-    sc_exec_sql('COMMIT');
-    sc_lookup(rsSubKeep, "
-        SELECT
-            COALESCE(mail_credenziali_inviata_at, ''),
-            COALESCE(wizard_complete, 0),
-            COALESCE(wizard_step, 1)
-        FROM subvettori
-        WHERE id = $subIdKeep
-        LIMIT 1
-    ", 'pigliacelli');
+$keepMail = '';
+$keepComplete = 0;
+$keepStep = 0;
+$fonte = '';
 
-    if (isset({rsSubKeep[0][1]})) {
-        $keepMail = trim((string){rsSubKeep[0][0]});
-        $keepComplete = (int){rsSubKeep[0][1]};
-        $keepStep = (int){rsSubKeep[0][2]};
-        if ($keepStep < 1 || $keepStep > 6) {
-            $keepStep = 1;
+if ($subIdKeep > 0 && isset($this->nmgp_dados_select) && is_array($this->nmgp_dados_select)) {
+    $orig = $this->nmgp_dados_select;
+    if (array_key_exists('wizard_complete', $orig) || array_key_exists('wizard_step', $orig) || array_key_exists('mail_credenziali_inviata_at', $orig)) {
+        $mailOrig = isset($orig['mail_credenziali_inviata_at']) ? $orig['mail_credenziali_inviata_at'] : '';
+        $completeOrig = isset($orig['wizard_complete']) ? $orig['wizard_complete'] : 0;
+        $stepOrig = isset($orig['wizard_step']) ? $orig['wizard_step'] : 0;
+        if (is_array($mailOrig)) {
+            $mailOrig = reset($mailOrig);
         }
-
-        $_SESSION['form_sub_keep_id'] = $subIdKeep;
-        $_SESSION['form_sub_keep_mail'] = $keepMail;
-        $_SESSION['form_sub_keep_complete'] = $keepComplete;
-        $_SESSION['form_sub_keep_step'] = $keepStep;
-
-        {wizard_complete} = $keepComplete;
-        {wizard_step} = $keepStep;
-        // Cambio email di login: il flag va a vuoto, così il pulsante credenziali torna.
-        // Cambio solo PEC (o altro campo): la data di invio resta.
-        if ([glo_sub_login_subvettore_changed] !== '1') {
-            {mail_credenziali_inviata_at} = ($keepMail === '') ? null : $keepMail;
+        if (is_array($completeOrig)) {
+            $completeOrig = reset($completeOrig);
         }
+        if (is_array($stepOrig)) {
+            $stepOrig = reset($stepOrig);
+        }
+        $keepMail = trim((string)$mailOrig);
+        $keepComplete = (int)$completeOrig;
+        $keepStep = (int)$stepOrig;
+        $fonte = 'form';
     }
+}
+
+if ($fonte !== '' && $subIdKeep > 0) {
+    $_SESSION['form_sub_keep_id'] = $subIdKeep;
+    $_SESSION['form_sub_keep_mail'] = $keepMail;
+    $_SESSION['form_sub_keep_complete'] = $keepComplete;
+    $_SESSION['form_sub_keep_step'] = $keepStep;
+
+    {wizard_complete} = $keepComplete;
+    {wizard_step} = $keepStep;
+    // Cambio email di login: il flag va a vuoto, così il pulsante credenziali torna.
+    // Cambio solo PEC (o altro campo): la data di invio resta.
+    if ([glo_sub_login_subvettore_changed] !== '1') {
+        {mail_credenziali_inviata_at} = ($keepMail === '') ? null : $keepMail;
+    }
+    sc_log_add(
+        'SUBVETTORI_USER',
+        'before: ' . $fonte . ' sub=' . $subIdKeep
+            . ' step=' . $keepStep
+            . ' complete=' . $keepComplete
+            . ' mail=' . ($keepMail === '' ? 'vuota' : $keepMail)
+    );
 }
 
 sc_exec_sql('COMMIT');

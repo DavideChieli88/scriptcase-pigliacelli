@@ -4,7 +4,7 @@
  * 1) Allinea template_id / snapshot (se SC non ha persistito HTML)
  * 2) Se il testo visibile e' diverso dal template, azzera le firme.
  *    Se e' uguale, tiene quelle del contratto o copia le default del template.
- * 3) Genera PDF (nuovo_contratto_vettore auto_save)
+ * 3) Genera PDF: tipo 1 nuovo_contratto_vettore, tipo 2/3 variazione_contratto
  * 4) Apri blank_posiziona_firme_pdf → poi Continua → send_magic_link
  */
 
@@ -119,5 +119,21 @@ $qsFirme = 'contrattoId=' . (int)$docId
     . '&return_app=grid_contratti';
 $_SESSION['pdf_auto_save'] = 'S';
 $_SESSION['pdf_redirect_after'] = '../blank_posiziona_firme_pdf/?' . $qsFirme;
+
+$tipoPdf = 1;
+sc_lookup(rsPreAfterTipo, "
+    SELECT COALESCE(tipo_contratto_id, 1)
+    FROM contratti
+    WHERE id = " . (int)$docId . "
+    LIMIT 1
+", 'pigliacelli');
+if (!empty({rsPreAfterTipo[0][0]})) {
+    $tipoPdf = (int){rsPreAfterTipo[0][0]};
+}
+
+if ($tipoPdf === 2 || $tipoPdf === 3) {
+    sc_redir('variazione_contratto', contratto=[contratto];subvector=[subvector]);
+    return;
+}
 
 sc_redir('nuovo_contratto_vettore', contratto=[contratto];subvector=[subvector]);

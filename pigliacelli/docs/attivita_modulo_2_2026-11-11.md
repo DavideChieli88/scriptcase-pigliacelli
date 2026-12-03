@@ -1,9 +1,9 @@
-# Attività — MODULO 2 (11/11/2026, aggiornato 02/12)
+# Attività — MODULO 2 (11/11/2026, aggiornato 03/12)
 
 Backlog operativo Modulo 2 (portale subvettori / contratti / documentazione).  
-Riferimenti: **11/11/2026** (backlog iniziale) · **17/11/2026** (call SAL — scope NEW e stati) · **02/12/2026** (risposta Flavia alla mail Erik 23/11).
+Riferimenti: **11/11/2026** (backlog iniziale) · **17/11/2026** (call SAL — scope NEW e stati) · **02/12/2026** (risposta Flavia) · **03/12/2026** (risposta Erik).
 
-Cross-ref: `mail_flavia_risposta_2026-12-02.md`, `mail_cliente_osservazioni_2026-11-06.md`, `pigliacelli_briefing_sal_2026-11-17.md`, sync tratte / SGA, EasyGN.
+Cross-ref: `mail_erik_risposta_flavia_2026-12-03.md`, `mail_flavia_risposta_2026-12-02.md`, `mail_cliente_osservazioni_2026-11-06.md`, `pigliacelli_briefing_sal_2026-11-17.md`, sync tratte / SGA, EasyGN.
 
 **Target test cliente:** 21/12/2026 (mail Erik 23/11; call 17/11: metà dicembre).
 
@@ -22,11 +22,11 @@ Cross-ref: `mail_flavia_risposta_2026-12-02.md`, `mail_cliente_osservazioni_2026
 | B7 | Denominazione appendici = “Appendice” | `Appendice X al Contratto Y` in portale, file e mail al vettore. Non Allegato A, non Contratto#. | **Riaperto 02/12** (Flavia: in alcune schermate e nella mail al vettore il nome vecchio c’è ancora) |
 | B8 | Committente: solo notifiche firma | `group_id = 5` fuori scadenze doc. | **Fatto** |
 | B9 | Firma Flavia (oltre Marcello) | Permessi ruolo committente a Flavia (1+C o group 5); nominativo legale da ADB. | **Da fare** (ACL) |
-| B10 | Doppio invio | Mail 06/11 chiedeva di eliminarlo → call 17/11: **mantenere**. 02/12 Flavia chiede se vale solo per il contratto: domanda aperta, decisione non cambiata. | **Decisione: tenere doppio invio** |
-| B11 | Due mail di firma a Marcello | Stesso contratto o appendice, stesso link: una dice «subvettore», l’altra la ragione sociale. Caso allegato: appendice #1, contratto #4, PROVA 25NOVEMBRE 2026. | **Aperto 02/12** |
-| B12 | Rifiuto documento del vettore | `form_documenti` onAfterUpdate. In locale ok. In UAT non partiva: group_id letto solo dalla prima riga (spesso 2) e cookie assente. Fix: staff 1/3/5 anche se c’è il gruppo 2; flag nel POST. | **Da ripubblicare su UAT** |
-| B13 | PEC e OTP distinti | Contratto: `pigliacelli.marcello@pec.pigliacelli.it`, OTP a Marcello. Appendici: `vettori@pec.pigliacelli.it`, OTP su numero ancora da comunicare. Firma appendici: sempre Marcello. | **Nuovo 02/12** |
-| B14 | Appendice anche se la tariffa scende | Flavia chiede conferma. Tipo 3 c’è già. I job scartano `IMPORTO_UNITARIO` nullo o ≤ 0, non «solo aumenti». | **Conferma aperta** |
+| B10 | Doppio invio | Mail 06/11 chiedeva di eliminarlo → call 17/11: **mantenere**. 03/12 Erik a Flavia: vale **solo per il contratto**. | **Chiuso 03/12: solo contratto** |
+| B11 | Due mail di firma a Marcello | 03/12 Erik: la prima è l’invio automatico, la seconda il pulsante di sollecito. Resta la differenza di nome («subvettore» / ragione sociale), non citata nella risposta. | **Spiegato 03/12** |
+| B12 | Rifiuto documento del vettore | `form_documenti` onAfterUpdate. 03/12 Erik: test interno, arrivate sia la notifica sia la mail. | **Verificato 03/12** |
+| B13 | PEC e OTP distinti | Flavia 02/12: due PEC e due OTP. Erik 03/12 propone invece un campo sul profilo firmatario (Tutti / Contratto quadro / Appendici) e dice che la mail di Marcello la cambiano loro. In attesa di conferma. | **Proposta 03/12, non confermata** |
+| B14 | Appendice anche se la tariffa scende | 03/12 Erik conferma la deduzione di Flavia. I job scartano solo importo nullo o ≤ 0. | **Confermato 03/12** |
 
 ---
 
@@ -34,7 +34,7 @@ Cross-ref: `mail_flavia_risposta_2026-12-02.md`, `mail_cliente_osservazioni_2026
 
 | # | Tema | Note | Stato 17/11 |
 |---|------|------|-------------|
-| N1 | Template contratto HTML editabile (+ pre-invio) | Sezione Template; HTML Editor SC; placeholder `{{campo}}`; edit per singolo invio senza toccare master; anteprima; **posiziona firme ogni volta**. 17/11: solo contratto. **02/12:** Flavia chiede di modificare anche le appendici (legge/decreti). Privacy/231/manuale fuori. | **Da fare** (test cliente 21/12) |
+| N1 | Template contratto HTML editabile (+ pre-invio) | 17/11: solo contratto. 02/12: anche le appendici. 03/12 Erik: testo appendici modificabile; tabelle mezzi e autisti no. Chiede conferma. La tabella tratte non è citata in quella mail. | **Da fare** (test cliente 21/12) |
 | N2 | Documenti PGL → subv (visione / firma) | Due sottosezioni Documentazione: (A) caricati dal subv; (B) inviati da PGL. Flag presa visione \| firma; se firma → upload PDF + UI riquadri (stile Collab). | **Da fare** (metà dic) |
 
 ---
@@ -49,21 +49,22 @@ Cross-ref: `mail_flavia_risposta_2026-12-02.md`, `mail_cliente_osservazioni_2026
 | B6 | BUGFIX | N° contratto in appendici | — | Fatto |
 | B7 | BUGFIX | Label Appendice (portale + mail vettore) | Alta | Riaperto 02/12 |
 | B8 | BUGFIX | Committente solo firme | — | Fatto |
-| B10 | BUGFIX/DEC | Mantenere doppio invio | — | Decisione 17/11 |
+| B10 | BUGFIX/DEC | Doppio invio solo sul contratto | — | Chiuso 03/12 |
 | B3 | BUGFIX | QA ricerca/filtri/case/Id | Alta | In corso |
 | B9 | BUGFIX | Permessi firma Flavia | Alta | Da fare |
 | B1 | BUGFIX | Rapp. legale in firma | Alta | Aperto |
 | N2 | NEW | Doc PGL visione/firma + box | Alta | Da fare (≤ metà dic) |
 | N1 | NEW | Template HTML contratto + appendici + firme | Alta | Da fare (test 21/12) |
-| B11 | BUGFIX | Una sola mail di firma a Marcello | Alta | Aperto 02/12 |
-| B12 | BUGFIX | Rifiuto doc vettore: mail + notifica | Alta | Da ripubblicare su UAT |
-| B13 | BUGFIX | PEC/OTP contratto vs appendici | Alta | Nuovo 02/12 (numero OTP appendici manca) |
-| B14 | CONFERMA | Appendice su tariffa in diminuzione | — | Aperta |
+| B11 | BUGFIX | Due mail a Marcello (auto + sollecito) | Alta | Spiegato 03/12 |
+| B12 | BUGFIX | Rifiuto doc vettore: mail + notifica | Alta | Verificato 03/12 |
+| B13 | BUGFIX | PEC/OTP contratto vs appendici | Alta | Proposta 03/12, non confermata |
+| B14 | CONFERMA | Appendice su tariffa in diminuzione | — | Confermato 03/12 |
 
 ---
 
 ## Vedi anche
 
+- Mail Erik 03/12 (risposta a Flavia): `mail_erik_risposta_flavia_2026-12-03.md`
 - Mail Flavia 02/12 (risposta a Erik 23/11): `mail_flavia_risposta_2026-12-02.md`
 - Call 17/11: `pigliacelli_briefing_sal_2026-11-17.md` (+ `.docx` / `.txt`)
 - N1/N2 inventory app + migration: `n1_n2_app_inventory_2026-11-17.md` · `../migration_n1_n2_call_2026_11_17.sql`

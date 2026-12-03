@@ -1,11 +1,10 @@
 /**
  * grid_contratti → Action Bar send_magic_link_to_subvector (PHP)
  *
- * N1 tipo 1: non invia subito la PEC.
+ * Tipo 1, 2 e 3: non invia subito la PEC.
  *   → form_contratto_html_preinvio (scelta template + edit snapshot)
- *   → PDF + blank_posiziona_firme_pdf → send_magic_link
- *
- * Tipo 2/3 (appendici) e fallback: comportamento precedente → send_magic_link.
+ *   → PDF (quadro: nuovo_contratto_vettore, appendice: variazione_contratto)
+ *   → blank_posiziona_firme_pdf → send_magic_link
  *
  * In SC: sostituire il Link diretto a send_magic_link con questo codice PHP.
  * Macro: {id} = contratti.id. subvettore da JOIN o globale.
@@ -78,8 +77,7 @@ if ($statoId > 2) {
 [subvettoreId] = $subvettoreId;
 [subvector] = $subvettoreId;
 
-// Solo tipo 1 → pre-invio template. Appendici: mail diretta come prima.
-if ($tipoId === 1) {
+if ($tipoId === 1 || $tipoId === 2 || $tipoId === 3) {
     sc_redir('form_contratto_html_preinvio', id=[contrattoId]);
     return;
 }

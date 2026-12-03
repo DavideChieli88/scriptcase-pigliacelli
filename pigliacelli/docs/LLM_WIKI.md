@@ -3,22 +3,23 @@
 Wiki operativa per agenti/LLM. Aggiornare quando cambiano requisiti o naming.
 
 **Gerarchia requisiti (prevale dall’alto):**
-1. `mail_flavia_risposta_2026-12-02.md` — risposta di Flavia alla mail Erik 23/11 (testo acquisito il 02/12). **Riaperto:** il nome «Appendice X al Contratto Y» non è ovunque (portale e mail al vettore: ancora Allegato A / Contratto#). **Nuovo:** PEC contratto `pigliacelli.marcello@pec.pigliacelli.it` + OTP Marcello; PEC appendici `vettori@pec.pigliacelli.it` + OTP su numero ancora da comunicare (firma sempre Marcello); modificare anche le appendici, non solo il contratto; una sola mail di firma a Marcello (oggi ne arrivano due, «subvettore» e ragione sociale). **Aperto, non deciso:** sync appendici anche se la tariffa scende; doppio invio solo sul contratto? Test cliente citati da Erik: **21/12**. Lettura interna dello stesso giorno (non prevale sulla mail): `voce_erik_2026-12-02.md` — nome appendice anche in griglia; doppio invio letto come solo quadro; due mail a Marcello = automatica alla firma subvettore + reinvio dal tasto; editor sopra/sotto le tabelle (tratte e, nel quadro, tabelle finali) lasciando le tabelle al sistema; PEC firma distinte dall’SMTP con cui il solo contratto esce dalla PEC del cliente
-2. `pigliacelli_briefing_sal_2026-11-17.md` — call 17/11: **mantenere doppio invio** (Flavia il 02/12 chiede solo se vale solo per il contratto); label appendici data per fatta, **riaperta** dalla mail Flavia; QA griglie; NEW documenti PGL visione/firma + template contratto HTML. L’editor «solo contratto» è superato dalla mail Flavia (anche le appendici). Target metà dicembre, mail Erik 23/11: **21/12**
-3. `attivita_modulo_2_2026-11-11.md` — backlog Modulo 2 (aggiornato post call 17/11)
-4. `mail_cliente_osservazioni_2026-11-06.md` — Marcello=`group_id` 5 solo firme; appendici firma Marcello+Flavia; n° contratto; ~~un solo invio~~ → **rivisto 17/11: doppio invio resta**; Appendice#N; template self-service
-5. `pigliacelli_briefing_sal_2026-10-30.md` — call Erik: sync anagrafica insert/update vs impianto ~100; pulsanti in basso; scadenze readonly; upload Manuale UI; ottimizzare sync tratte; UAT notifiche; punti 5–6 Flavia → martedì
-6. `mail_flavia_prova_2026-10-29.md` — sync≠tratta, toolbar wizard, scadenze ANGA/RENTRI/Albo readonly, Manuale in firma, campanella fine wizard, Doc/Tratte PGL, preview+invio contratto; note su cosa non torna
-7. `mail_flavia_prova_2026-10-19.md` — PEC, assicurazione mezzo, Albo Gestori e ricevuta ANGA al 30 aprile sono nel codice; restano date passate, scadenze obbligatorie, documenti autista in DOCUMENTAZIONE, tendine PGL
-8. `pigliacelli_briefing_sal_2026-10-21.md` — tariffa cliente da `T2ViaggiClienti.IMPORTO_TOTALE`, prova Sgam 99001, prezzo unitario vs totale viaggio; sola lettura documenti, invio per correzione, niente modifica dopo la firma
-9. `pigliacelli_briefing_sal_2026-10-13.md` — vista contratto, review solo tratte, modale rappresentante, griglia documenti, blocco wizard
-10. `pigliacelli_briefing_sal_2026-09-30.md` — test wizard, sync SGA spezzata, firma contratti solo tratte
-11. `pigliacelli_briefing_sal_2026-09-28.md` — fix wizard; ANGA/RENTRI: flag sul mezzo, file nello step documenti
-12. `chiarimento_anga_rentri_2026-09-17.md` — nomi, cardinalità, scadenze (dove i file si caricano prevale il 28/09)
-13. `pigliacelli_briefing_sal_2026-09-16.md`
-14. `pigliacelli_briefing_sal_2026-07-21.md`
-15. `requisiti_pigliacelli_validazione_2026-07.md`
-16. `docs_elenco_documenti_subvettori.md` · `modello_flag_documenti.md`
+1. `mail_erik_risposta_flavia_2026-12-03.md` — risposta di Erik a Flavia, 03/12 10:45. **Chiuso:** appendice anche se la tariffa scende; doppio invio solo sul contratto. **Da fare:** rettifiche nome appendice. **In attesa di conferma cliente:** campo sul profilo firmatario (Tutti / Contratto quadro / Appendici) al posto delle due PEC+OTP; testo appendici modificabile tranne tabelle mezzi e autisti. Notifica+mail sul rifiuto documento verificate in test interno. Le due mail a Marcello = invio automatico + pulsante di sollecito. Non prevale la voce del 02/12 dove dice altro (tabelle tratte; seconda coppia in impostazioni committente).
+2. `mail_flavia_risposta_2026-12-02.md` — richiesta di Flavia (acquisita il 02/12). Resta la fonte delle due PEC (`pigliacelli.marcello@pec.pigliacelli.it` sul contratto, `vettori@pec.pigliacelli.it` sulle appendici) e dell’OTP appendici ancora da comunicare. Le domande che Erik ha risposto il 03/12 non sono più aperte. Lettura interna dello stesso giorno (non prevale sulle mail): `voce_erik_2026-12-02.md`. Test cliente: **21/12**.
+3. `pigliacelli_briefing_sal_2026-11-17.md` — call 17/11: **mantenere doppio invio** (il 03/12 Erik lo limita al solo contratto); label appendici data per fatta, **riaperta** dalla mail Flavia; QA griglie; NEW documenti PGL visione/firma + template contratto HTML. L’editor «solo contratto» è superato dalla mail Flavia (anche le appendici). Target metà dicembre, mail Erik 23/11: **21/12**
+4. `attivita_modulo_2_2026-11-11.md` — backlog Modulo 2 (aggiornato post call 17/11)
+5. `mail_cliente_osservazioni_2026-11-06.md` — Marcello=`group_id` 5 solo firme; appendici firma Marcello+Flavia; n° contratto; ~~un solo invio~~ → **rivisto 17/11: doppio invio resta**; Appendice#N; template self-service
+6. `pigliacelli_briefing_sal_2026-10-30.md` — call Erik: sync anagrafica insert/update vs impianto ~100; pulsanti in basso; scadenze readonly; upload Manuale UI; ottimizzare sync tratte; UAT notifiche; punti 5–6 Flavia → martedì
+7. `mail_flavia_prova_2026-10-29.md` — sync≠tratta, toolbar wizard, scadenze ANGA/RENTRI/Albo readonly, Manuale in firma, campanella fine wizard, Doc/Tratte PGL, preview+invio contratto; note su cosa non torna
+8. `mail_flavia_prova_2026-10-19.md` — PEC, assicurazione mezzo, Albo Gestori e ricevuta ANGA al 30 aprile sono nel codice; restano date passate, scadenze obbligatorie, documenti autista in DOCUMENTAZIONE, tendine PGL
+9. `pigliacelli_briefing_sal_2026-10-21.md` — tariffa cliente da `T2ViaggiClienti.IMPORTO_TOTALE`, prova Sgam 99001, prezzo unitario vs totale viaggio; sola lettura documenti, invio per correzione, niente modifica dopo la firma
+10. `pigliacelli_briefing_sal_2026-10-13.md` — vista contratto, review solo tratte, modale rappresentante, griglia documenti, blocco wizard
+11. `pigliacelli_briefing_sal_2026-09-30.md` — test wizard, sync SGA spezzata, firma contratti solo tratte
+12. `pigliacelli_briefing_sal_2026-09-28.md` — fix wizard; ANGA/RENTRI: flag sul mezzo, file nello step documenti
+13. `chiarimento_anga_rentri_2026-09-17.md` — nomi, cardinalità, scadenze (dove i file si caricano prevale il 28/09)
+14. `pigliacelli_briefing_sal_2026-09-16.md`
+15. `pigliacelli_briefing_sal_2026-07-21.md`
+16. `requisiti_pigliacelli_validazione_2026-07.md`
+17. `docs_elenco_documenti_subvettori.md` · `modello_flag_documenti.md`
 
 ---
 
@@ -108,6 +109,7 @@ credenziali → login group 2, wizard_complete=0
 - **Firma rifiutata:** `stato_documenti` id 8 (`migration_n2_stato_firma_rifiutata.sql`). EasyGN refused/rejected/declined → 8, PDF conservato. Stato definitivo: niente nuova firma. Dettaglio: `n2_stati_documento.md`
 - **form_documenti** modalità firma: dopo Salva, se `sign_boxes_json` è vuoto, onAfterInsert/onAfterUpdate aprono `blank_posiziona_firme_pdf` (`return_app=form_documenti`). Visione e upload restano sul form. In inserimento, visione e firma mandano al subvettore la stessa mail e notifica dell'upload (testo: visionare / firmare).
 - **Firme default template:** `migration_n1_template_sign_boxes.sql` → `contratti_template.sign_boxes_json`. Pulsante `form_contratti_template_btn_posiziona_firme`. Copia sul contratto; azzerate sull'invio se il testo cambia (`form_contratto_html_preinvio` onAfterUpdate)
+- **Appendici editabili:** `migration_n1_template_appendici.sql` aggiunge `contratti_template.tipo_contratto_id`. Un solo master (tipo 2) vale per le appendici 2 e 3; il quadro resta tipo 1. L'invio di tipo 2/3 apre `form_contratto_html_preinvio` e poi `variazione_contratto`. Nel HTML, `{{tabella_tratte}}` è la tabella di sistema; il blocco firme in calce resta nel report. Senza snapshot il PDF appendice resta quello di prima.
 - **EasyGN contratto:** `easygn_start_wf` e `easygn_start_wf_auto` usano prima `contratti.sign_boxes_json` (editor pre-invio). Il Subject `EGN_SIGN` del PDF resta solo se quella colonna è vuota. L'editor e l'invio misurano ogni pagina del PDF (allegato A/B orizzontale 297×210). I riquadri salvati prima (version 1, tutto misurato come A4 verticale) vengono ricalibrati sulle pagine orizzontali.
 
 ### ANGA/RENTRI (call 28/09 — prevale sul “per mezzo” del 16/09)

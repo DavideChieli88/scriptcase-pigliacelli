@@ -272,8 +272,65 @@ $startTablePage = function ($continuation) use (
     return $drawTableHeader($tableY);
 };
 
+$phToken = function ($name) {
+    return chr(123) . chr(123) . (string)$name . chr(125) . chr(125);
+};
+$htmlSnap = '';
+$rsHtmlSnap = $this->Db->Execute("
+    SELECT COALESCE(html_body_snapshot, '')
+    FROM contratti
+    WHERE id = " . (int)$contrattoId . "
+    LIMIT 1
+");
+if ($rsHtmlSnap !== false && !$rsHtmlSnap->EOF) {
+    $htmlSnap = isset($rsHtmlSnap->fields[0]) ? (string)$rsHtmlSnap->fields[0] : '';
+    $rsHtmlSnap->Close();
+}
+$htmlSnap = strtr($htmlSnap, array(
+    $phToken('appendice_numero') => (string)$appendiceNumero,
+    $phToken('contratto_numero') => (string)$contrattoQuadroId,
+    $phToken('anno') => date('Y'),
+    $phToken('data_certa') => date('d/m/Y'),
+    $phToken('vettore_ragione_sociale') => (string)$nome_vettore,
+));
+$markerTratte = $phToken('tabella_tratte');
+$htmlBefore = '';
+$htmlAfter = '';
+$useHtmlAppendice = trim(strip_tags($htmlSnap)) !== '';
+if ($useHtmlAppendice && strpos($htmlSnap, $markerTratte) !== false) {
+    $htmlParts = explode($markerTratte, $htmlSnap, 2);
+    $htmlBefore = (string)$htmlParts[0];
+    $htmlAfter = isset($htmlParts[1]) ? (string)$htmlParts[1] : '';
+} elseif ($useHtmlAppendice) {
+    $htmlBefore = $htmlSnap;
+}
+
+$writeAppendiceHtml = function ($html) use ($pdf, $contentX, $marginB, $sigBlockH) {
+    $html = trim((string)$html);
+    if ($html === '') {
+        return;
+    }
+    $pdf->SetFont('Arial', '', 10);
+    if (method_exists($pdf, 'setPageOrientation')) {
+        $pdf->setPageOrientation('L');
+    }
+    $pdf->SetAutoPageBreak(true, $marginB + $sigBlockH);
+    $pdf->SetX($contentX);
+    if (method_exists($pdf, 'writeHTML')) {
+        $pdf->writeHTML($html, true, false, true, false, '');
+    }
+    $pdf->SetAutoPageBreak(false, 0);
+};
+
 $pageH = $refreshPageH();
-$yRow = $startTablePage(false);
+if ($useHtmlAppendice) {
+    $pdf->SetMargins($marginL, $marginT, $marginR);
+    $pdf->SetXY($contentX, $marginT);
+    $writeAppendiceHtml($htmlBefore);
+    $yRow = $drawTableHeader($pdf->GetY() + 2);
+} else {
+    $yRow = $startTablePage(false);
+}
 $pdf->SetFont('Arial', '', 8.5);
 
 foreach ($tratteRows as $r) {
@@ -321,6 +378,12 @@ foreach ($tratteRows as $r) {
     }
 
     $yRow += $currentHRow;
+}
+
+if ($useHtmlAppendice && trim(strip_tags($htmlAfter)) !== '') {
+    $pdf->SetXY($contentX, $yRow + 4);
+    $writeAppendiceHtml($htmlAfter);
+    $yRow = $pdf->GetY();
 }
 
 $pageH = $refreshPageH();

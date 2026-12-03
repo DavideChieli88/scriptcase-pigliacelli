@@ -11,7 +11,7 @@ $line = function ($label, $name) use ($ph) {
     return $label . ' : ' . $ph($name) . "\n";
 };
 
-$docId = isset({id}) ? (int){id} : 0;
+$docId = (int){id};
 if ($docId <= 0 && isset([contrattoId]) && (int)[contrattoId] > 0) {
     $docId = (int)[contrattoId];
 }
@@ -52,6 +52,11 @@ $help = "Pre-invio contratto #" . (int)$docId . "\n"
     . $line('Prov. di nascita', 'rapp_prov_nascita')
     . $line('Data di nascita', 'rapp_data_nascita')
     . "\n"
+    . "Appendice (tipo 2 e 3):\n"
+    . $line('Numero appendice', 'appendice_numero')
+    . $ph('tabella_tratte') . " = punto in cui il sistema inserisce la tabella tratte.\n"
+    . "Non toglierlo. Il blocco firme in calce resta generato dal sistema.\n"
+    . "\n"
     . "Nota: qui modifichi solo lo SNAPSHOT di questo contratto.\n"
     . "Il template master in «Template contratti» non viene alterato.";
 
@@ -61,7 +66,7 @@ if ($docId <= 0) {
     return;
 }
 
-$tipoId = isset({tipo_contratto_id}) ? (int){tipo_contratto_id} : 0;
+$tipoId = (int){tipo_contratto_id};
 if ($tipoId <= 0) {
     sc_lookup(rsPreTipo, "
         SELECT COALESCE(tipo_contratto_id, 1)
@@ -72,13 +77,13 @@ if ($tipoId <= 0) {
     $tipoId = !empty({rsPreTipo[0][0]}) ? (int){rsPreTipo[0][0]} : 1;
 }
 
-if ($tipoId !== 1) {
-    sc_error_message('Il pre-invio template vale solo per il contratto quadro (tipo 1).');
+if ($tipoId !== 1 && $tipoId !== 2 && $tipoId !== 3) {
+    sc_error_message('Il pre-invio template vale per il contratto quadro e per le appendici (tipi 1, 2 e 3).');
     sc_redir('grid_contratti');
     return;
 }
 
-$tplId = isset({template_id}) ? (int){template_id} : 0;
+$tplId = 0;
 if ($tplId <= 0) {
     sc_lookup(rsPreTplCur, "
         SELECT COALESCE(template_id, 0)
@@ -93,6 +98,13 @@ if ($tplId <= 0) {
         SELECT id
         FROM contratti_template
         WHERE attivo = 1
+          AND (
+                tipo_contratto_id = " . (int)$tipoId . "
+                OR (
+                    " . (int)$tipoId . " IN (2, 3)
+                    AND tipo_contratto_id IN (2, 3)
+                )
+          )
         ORDER BY is_default DESC, id ASC
         LIMIT 1
     ", 'pigliacelli');
@@ -138,9 +150,7 @@ if (!empty($_SESSION[$reloadKey])) {
     unset($_SESSION[$reloadKey]);
 }
 
-$snapForm = isset({html_body_snapshot}) ? trim((string){html_body_snapshot}) : '';
-$snapFormLen = strlen(trim(strip_tags($snapForm)));
-if ($snapFormLen < 200 && isset($this->Db) && is_object($this->Db)) {
+if ($snapLenDb < 200 && isset($this->Db) && is_object($this->Db)) {
     $rsPreHtml = $this->Db->Execute("
         SELECT html_body_snapshot
         FROM contratti

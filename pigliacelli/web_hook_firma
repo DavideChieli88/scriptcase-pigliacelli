@@ -478,10 +478,16 @@ function webhook_set_stato_contratto($contrattoId, $statoNome, $tipo, $status)
         );
         if ($rowsUp > 0) {
             webhook_activate_subvettore_after_completato($contrattoId);
+            $docDone = webhook_doc_label_for_contratto($contrattoId);
+            $shortDone = isset($docDone['short']) ? (string)$docDone['short'] : ('Contratto #' . $contrattoId);
+            $refDone = isset($docDone['ref_txt']) ? (string)$docDone['ref_txt'] : ('il contratto #' . $contrattoId);
+            $isAppDone = (strpos($shortDone, 'Appendice') === 0);
             webhook_notify_ops_contratto(
                 $contrattoId,
-                'Contratto #' . $contrattoId . ' completato',
-                'Il contratto #' . $contrattoId . ' e\' stato firmato da entrambe le parti e risulta Completato.'
+                $shortDone . ($isAppDone ? ' completata' : ' completato'),
+                ucfirst($refDone) . ($isAppDone
+                    ? ' e\' stata firmata da entrambe le parti e risulta completata.'
+                    : ' e\' stato firmato da entrambe le parti e risulta completato.')
             );
         } else {
             webhook_sc_log('completato: stato già Completato — skip attivazione/mail (duplicato procedure/workflow?)');
@@ -1104,11 +1110,12 @@ function webhook_init_smtp_config()
 function webhook_doc_label_for_contratto($contrattoId)
 {
     $contrattoId = (int)$contrattoId;
+    $short = 'Contratto #' . $contrattoId;
     $refTxt = 'il contratto #' . $contrattoId;
     $refHtml = 'il contratto <strong>#' . $contrattoId . '</strong>';
     $titolo = 'Firma contratto #' . $contrattoId . ' — link di firma digitale (committente)';
     if ($contrattoId <= 0) {
-        return array('subject' => $titolo, 'ref_txt' => $refTxt, 'ref_html' => $refHtml);
+        return array('subject' => $titolo, 'ref_txt' => $refTxt, 'ref_html' => $refHtml, 'short' => $short);
     }
     sc_lookup(rsWhDocMeta, "
         SELECT COALESCE(c.tipo_contratto_id, 1), sc.subvettore_id
@@ -1121,7 +1128,7 @@ function webhook_doc_label_for_contratto($contrattoId)
     $tipo = isset({rsWhDocMeta[0][0]}) ? (int){rsWhDocMeta[0][0]} : 1;
     $subId = isset({rsWhDocMeta[0][1]}) ? (int){rsWhDocMeta[0][1]} : 0;
     if (($tipo !== 2 && $tipo !== 3) || $subId <= 0) {
-        return array('subject' => $titolo, 'ref_txt' => $refTxt, 'ref_html' => $refHtml);
+        return array('subject' => $titolo, 'ref_txt' => $refTxt, 'ref_html' => $refHtml, 'short' => $short);
     }
     $quadroId = $contrattoId;
     sc_lookup(rsWhQuadro, "
@@ -1153,6 +1160,7 @@ function webhook_doc_label_for_contratto($contrattoId)
         'subject' => 'Firma ' . $short . ' — link di firma digitale (committente)',
         'ref_txt' => 'l\'appendice #' . $n . ' al contratto #' . $quadroId,
         'ref_html' => 'l\'appendice <strong>#' . $n . '</strong> al contratto <strong>#' . $quadroId . '</strong>',
+        'short' => $short,
     );
 }
 
@@ -1411,10 +1419,14 @@ function webhook_handle_member_callback($contrattoId, $memberId, $status, $stato
     } catch (Throwable $e) {
         webhook_sc_log('maybe_send_committente EXCEPTION: ' . $e->getMessage());
     }
+    $docVet = webhook_doc_label_for_contratto($contrattoId);
+    $shortVet = isset($docVet['short']) ? (string)$docVet['short'] : ('Contratto #' . $contrattoId);
+    $refVet = isset($docVet['ref_txt']) ? (string)$docVet['ref_txt'] : ('il contratto #' . $contrattoId);
+    $isAppVet = (strpos($shortVet, 'Appendice') === 0);
     webhook_notify_ops_contratto(
         $contrattoId,
-        'Contratto #' . $contrattoId . ' firmato dal subvettore',
-        'Il subvettore ha firmato il contratto #' . $contrattoId
+        $shortVet . ($isAppVet ? ' firmata dal subvettore' : ' firmato dal subvettore'),
+        'Il subvettore ha firmato ' . $refVet
             . '. Stato: In attesa della firma committente.'
             . ($mailCommOk
                 ? ' Link di firma inviato automaticamente al committente.'

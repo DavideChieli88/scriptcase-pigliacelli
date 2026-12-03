@@ -34,6 +34,7 @@ ORDER BY is_default DESC, attivo DESC, id ASC
 1. New Application → **Form** → tabella `contratti_template`
 2. Campi:
    - `nome` — testo, obbligatorio
+   - `tipo_contratto_id` — 1 quadro. Per le appendici un solo record con valore 2: il preinvio lo usa sia per il tipo 2 sia per il tipo 3 (`migration_n1_template_appendici.sql`)
    - `attivo` — checkbox / select 1|0
    - `is_default` — checkbox (pre-selezionato in “Nuovo contratto quadro”)
    - `note` — testo corto (opz.)

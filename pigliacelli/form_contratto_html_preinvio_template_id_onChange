@@ -13,10 +13,18 @@ if ($docId <= 0 || $tplId <= 0) {
 }
 
 sc_lookup(rsPreChgOk, "
-    SELECT id
-    FROM contratti_template
-    WHERE id = " . (int)$tplId . "
-      AND attivo = 1
+    SELECT t.id
+    FROM contratti_template t
+    INNER JOIN contratti c ON c.id = " . (int)$docId . "
+    WHERE t.id = " . (int)$tplId . "
+      AND t.attivo = 1
+      AND (
+            t.tipo_contratto_id = c.tipo_contratto_id
+            OR (
+                c.tipo_contratto_id IN (2, 3)
+                AND t.tipo_contratto_id IN (2, 3)
+            )
+      )
     LIMIT 1
 ", 'pigliacelli');
 if (empty({rsPreChgOk[0][0]})) {
