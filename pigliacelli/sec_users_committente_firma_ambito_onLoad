@@ -1,0 +1,30 @@
+/**
+ * Form utenti sec_users (security) → onLoad / onLoadAll / onLoadRecord
+ *
+ * Campo committente_firma_ambito: Select manuale, non lookup SQL.
+ *   tutti     → Tutti
+ *   quadro    → Contratto quadro
+ *   appendici → Appendici
+ *
+ * Si nasconde se l'utente aperto non è nel gruppo 5.
+ * Chi è loggato (anche gruppo 1) lo vede lo stesso, se sta modificando un committente.
+ * In inserimento il gruppo spesso non è ancora salvato: il campo compare riaprendo l'utente.
+ * {login} una sola volta.
+ */
+
+$loginAperto = trim((string){login});
+$loginSql = str_replace("'", "''", $loginAperto);
+$eCommittente = false;
+if ($loginSql !== '') {
+    sc_lookup(rsAmbitoGrp, "
+        SELECT 1
+        FROM sec_users_groups
+        WHERE login = '" . $loginSql . "'
+          AND group_id = 5
+        LIMIT 1
+    ");
+    $eCommittente = isset({rsAmbitoGrp[0][0]});
+}
+if (!$eCommittente) {
+    sc_field_display('committente_firma_ambito', 'off');
+}

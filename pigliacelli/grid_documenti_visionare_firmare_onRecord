@@ -1,15 +1,34 @@
 /**
  * grid_documenti_visionare_firmare → onRecord
  *
- * Nasconde Action Bar posiziona_firme se non è firma+PDF.
- * Nome tecnico: view_doc .
+ * view_doc    — Posiziona firme: solo modalita firma, PDF presente, non ancora firmato, stato ≠ 8
+ * btn_firmato — solo se Firmato: easygn_download_file
+ *
+ * Colonne in SQL (anche nascoste): modalita, file, firmato_il, stato_documento_id.
+ * Action Bar PHP btn_firmato: incolla grid_documenti_visionare_firmare_btn_firmato.
+ * Macro: niente spazi nelle graffe. Ogni {campo} una sola volta.
  */
 
-$mod = strtolower(trim((string){ modalita }));
-$file = trim((string){ file });
+$mod = strtolower(trim((string){modalita}));
+$file = trim((string){file});
+$firmatoIl = trim((string){firmato_il});
+$statoRaw = trim((string){stato_documento_id});
+$statoId = (int)$statoRaw;
 
-if ($mod === 'firma' && $file !== '') {
+$hasFile = ($file !== '');
+$firmatoIlOk = (
+    $firmatoIl !== ''
+    && strcasecmp($firmatoIl, 'null') !== 0
+    && strpos($firmatoIl, '0000-00-00') !== 0
+);
+$eFirmato = ($firmatoIlOk || $statoId === 7 || strcasecmp($statoRaw, 'Firmato') === 0);
+$rifiutata = ($statoId === 8 || strcasecmp($statoRaw, 'Firma rifiutata') === 0);
+
+sc_actionbar_hide('view_doc');
+sc_actionbar_hide('btn_firmato');
+
+if ($mod === 'firma' && $eFirmato) {
+    sc_actionbar_show('btn_firmato');
+} elseif ($mod === 'firma' && $hasFile && !$rifiutata) {
     sc_actionbar_show('view_doc');
-} else {
-    sc_actionbar_hide('view_doc');
 }

@@ -36,7 +36,7 @@ ORDER BY is_default DESC, attivo DESC, id ASC
    - `nome` — testo, obbligatorio
    - `tipo_contratto_id` — 1 quadro. Per le appendici un solo record con valore 2: il preinvio lo usa sia per il tipo 2 sia per il tipo 3 (`migration_n1_template_appendici.sql`)
    - `attivo` — checkbox / select 1|0
-   - `is_default` — checkbox (pre-selezionato in “Nuovo contratto quadro”)
+   - `is_default` — un default per il quadro (tipo 1) e un default per le appendici (tipi 2 e 3). Il record tipo 2 con default è quello proposto sia al tipo 2 sia al tipo 3.
    - `note` — testo corto (opz.)
    - **`html_body`** — tipo **HTML Editor** (Save HTML tags ON)
 3. Campo virtuale **`help_placeholders`** (non DB), sopra `html_body`:
@@ -46,7 +46,7 @@ ORDER BY is_default DESC, attivo DESC, id ASC
    - Label es. `Aiuto placeholder {{ }}`
 4. onValidate: `form_contratti_template_onValidate`
 5. onLoad / onLoadAll: `form_contratti_template_onLoad` (assegna testo a `help_placeholders`; **niente echo**)
-6. onAfterInsert + onAfterUpdate: `form_contratti_template_onAfterUpdate` (un solo default; azzera `sign_boxes_json` se il testo è cambiato)
+6. onAfterInsert + onAfterUpdate: `form_contratti_template_onAfterUpdate` (un default per famiglia quadro/appendici; azzera `sign_boxes_json` se il testo è cambiato)
 7. Pulsante PHP **Posiziona firme di default** (solo in update): `form_contratti_template_btn_posiziona_firme`
 8. Security: stessi gruppi operatori dei contratti
 
@@ -60,6 +60,7 @@ Su `control_nuovo_contratto_quadro` aggiungi campo **`template_id`** (Select):
 SELECT id, nome
 FROM contratti_template
 WHERE attivo = 1
+  AND COALESCE(tipo_contratto_id, 1) = 1
 ORDER BY is_default DESC, nome ASC
 ```
 
@@ -90,6 +91,12 @@ Sostituzione in `nuovo_contratto_vettore` (non in questa form).
 | `{{rapp_luogo_nascita}}` | |
 | `{{rapp_prov_nascita}}` | |
 | `{{rapp_data_nascita}}` | (formattata `d/m/Y`) |
+| `{{tabella_tratte}}` | Allegato A, elenco tratte. Non è testo: il report disegna la tabella in quel punto. Quadro e appendici |
+| `{{tabella_autisti}}` | Allegato B, elenco mezzi e autisti. Solo quadro (tipo 1) |
+
+Se manca il token richiesto, onValidate mostra un avviso (`sc_alert`) e il salvataggio prosegue: quella tabella va in fondo al PDF. Mettere i token dopo il blocco firme. Il testo tra i due finisce tra Allegato A e Allegato B.
+
+`help_placeholders` segue `tipo_contratto_id`: tipo 1 elenca entrambe le tabelle; tipo 2 (e 3, se aperto) elenca solo `{{tabella_tratte}}` più `{{appendice_numero}}`.
 
 **Nota SC:** nel codice PHP non scrivere letterali `{{nome}}` — ScriptCase li tratta come macro `{campo}`. Le chiavi si costruiscono a runtime (`chr(123)`…).
 

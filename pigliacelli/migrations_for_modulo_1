@@ -1065,3 +1065,118 @@ INSERT INTO `stato_documenti` (`id`, `nome`) VALUES
 ON DUPLICATE KEY UPDATE `nome` = VALUES(`nome`);
 
 ALTER TABLE `stato_documenti` AUTO_INCREMENT = 9;
+
+
+
+ALTER TABLE `tipi_documento`
+  ADD COLUMN `codice` VARCHAR(64) NULL
+    AFTER `nome`,
+  ADD UNIQUE KEY `uq_tipi_documento_codice` (`codice`);
+
+UPDATE `tipi_documento` SET `codice` = 'copia_documento_legale_rappresentante' WHERE `id` = 1  AND `codice` IS NULL;
+UPDATE `tipi_documento` SET `codice` = 'certificato_ren'                      WHERE `id` = 2  AND `codice` IS NULL;
+UPDATE `tipi_documento` SET `codice` = 'durc'                                 WHERE `id` = 3  AND `codice` IS NULL;
+UPDATE `tipi_documento` SET `codice` = 'certificato_albo'                     WHERE `id` = 4  AND `codice` IS NULL;
+UPDATE `tipi_documento` SET `codice` = 'albo_ricevuta'                        WHERE `id` = 5  AND `codice` IS NULL;
+UPDATE `tipi_documento` SET `codice` = 'visura_camerale'                      WHERE `id` = 6  AND `codice` IS NULL;
+UPDATE `tipi_documento` SET `codice` = 'elenco_automezzi'                     WHERE `id` = 7  AND `codice` IS NULL;
+UPDATE `tipi_documento` SET `codice` = 'polizza_vettoriale'                   WHERE `id` = 8  AND `codice` IS NULL;
+UPDATE `tipi_documento` SET `codice` = 'white_list'                           WHERE `id` = 9  AND `codice` IS NULL;
+UPDATE `tipi_documento` SET `codice` = 'dichiarazione'                        WHERE `id` = 10 AND `codice` IS NULL;
+UPDATE `tipi_documento` SET `codice` = 'anga_auth_cat1'                       WHERE `id` = 11 AND `codice` IS NULL;
+UPDATE `tipi_documento` SET `codice` = 'anga_ricevuta_cat1'                   WHERE `id` = 12 AND `codice` IS NULL;
+UPDATE `tipi_documento` SET `codice` = 'rentri_iscrizione'                    WHERE `id` = 13 AND `codice` IS NULL;
+UPDATE `tipi_documento` SET `codice` = 'rentri_ricevuta'                      WHERE `id` = 14 AND `codice` IS NULL;
+UPDATE `tipi_documento` SET `codice` = 'polizza_rct_rco'                      WHERE `id` = 15 AND `codice` IS NULL;
+UPDATE `tipi_documento` SET `codice` = 'polizza_rca'                          WHERE `id` = 16 AND `codice` IS NULL;
+UPDATE `tipi_documento` SET `codice` = 'elenco_autisti'                       WHERE `id` = 17 AND `codice` IS NULL;
+UPDATE `tipi_documento` SET `codice` = 'idoneita_sanitaria'                   WHERE `id` = 18 AND `codice` IS NULL;
+UPDATE `tipi_documento` SET `codice` = 'patenti_autisti'                      WHERE `id` = 19 AND `codice` IS NULL;
+UPDATE `tipi_documento` SET `codice` = 'formazione_sicurezza'                 WHERE `id` = 20 AND `codice` IS NULL;
+UPDATE `tipi_documento` SET `codice` = 'formazione_dpi'                       WHERE `id` = 21 AND `codice` IS NULL;
+UPDATE `tipi_documento` SET `codice` = 'carta_circolazione'                   WHERE `id` = 22 AND `codice` IS NULL;
+UPDATE `tipi_documento` SET `codice` = 'permesso_soggiorno'                   WHERE `id` = 30 AND `codice` IS NULL;
+UPDATE `tipi_documento` SET `codice` = 'informativa_privacy'                  WHERE `id` = 31 AND `codice` IS NULL;
+UPDATE `tipi_documento` SET `codice` = 'manuale_vettore'                      WHERE `id` = 32 AND `codice` IS NULL;
+UPDATE `tipi_documento` SET `codice` = 'codice_etico_231'                     WHERE `id` = 33 AND `codice` IS NULL;
+UPDATE `tipi_documento` SET `codice` = 'anga_auth_cat4'                       WHERE `id` = 34 AND `codice` IS NULL;
+UPDATE `tipi_documento` SET `codice` = 'anga_ricevuta_cat4'                   WHERE `id` = 35 AND `codice` IS NULL;
+UPDATE `tipi_documento` SET `codice` = 'anga_auth_cat5'                       WHERE `id` = 36 AND `codice` IS NULL;
+UPDATE `tipi_documento` SET `codice` = 'anga_ricevuta_cat5'                   WHERE `id` = 37 AND `codice` IS NULL;
+UPDATE `tipi_documento` SET `codice` = 'cqc_autisti'                          WHERE `id` = 38 AND `codice` IS NULL;
+UPDATE `tipi_documento` SET `codice` = 'durf'                                 WHERE `id` = 39 AND `codice` IS NULL;
+UPDATE `tipi_documento` SET `codice` = 'iso_9001'                             WHERE `id` = 40 AND `codice` IS NULL;
+UPDATE `tipi_documento` SET `codice` = 'iso_14001'                            WHERE `id` = 41 AND `codice` IS NULL;
+UPDATE `tipi_documento` SET `codice` = 'iso_45001'                            WHERE `id` = 42 AND `codice` IS NULL;
+UPDATE `tipi_documento` SET `codice` = 'sqas'                                 WHERE `id` = 43 AND `codice` IS NULL;
+UPDATE `tipi_documento` SET `codice` = 'diagnosi_energetica'                  WHERE `id` = 44 AND `codice` IS NULL;
+UPDATE `tipi_documento` SET `codice` = 'enea_diagnosi'                        WHERE `id` = 45 AND `codice` IS NULL;
+
+
+-- ============================================================
+-- Appendici tipo 2 e 3: template HTML editabile
+-- Prerequisito: contratti_template + contratti.html_body_snapshot
+--
+-- CHECK prima:
+--   SHOW COLUMNS FROM contratti_template LIKE 'tipo_contratto_id';
+-- ============================================================
+
+ALTER TABLE `contratti_template`
+  ADD COLUMN `tipo_contratto_id` TINYINT UNSIGNED NOT NULL DEFAULT 1
+    COMMENT '1 quadro, 2 nuove tratte, 3 modifica tariffe'
+    AFTER `nome`;
+
+ALTER TABLE `contratti_template`
+  ADD INDEX `idx_contratti_template_tipo` (`tipo_contratto_id`, `attivo`);
+
+INSERT INTO `contratti_template` (`nome`, `tipo_contratto_id`, `html_body`, `attivo`, `is_default`, `note`)
+SELECT
+  'Appendice standard — nuove tratte',
+  2,
+  CONCAT(
+    '<p><strong>APPENDICE N&deg; {{appendice_numero}} ALL&rsquo;ALLEGATO A DEL</strong><br>',
+    'Contratto di trasporto n&deg; {{contratto_numero}}/{{anno}} del {{data_certa}} ',
+    'tra Aut.ti Pigliacelli S.p.A. e {{vettore_ragione_sociale}}.</p>',
+    '<p>Con la presente appendice si integrano le tratte di seguito indicate, ',
+    'alle condizioni economiche riportate in tabella.</p>',
+    '<p>{{tabella_tratte}}</p>',
+    '<p>Il testo sopra e sotto la tabella &egrave; modificabile. ',
+    'La tabella delle tratte e il blocco firme in calce restano generati dal sistema.</p>'
+  ),
+  1,
+  1,
+  'Seed appendice tipo 2. Non togliere {{tabella_tratte}}.'
+FROM DUAL
+WHERE NOT EXISTS (
+  SELECT 1 FROM `contratti_template` WHERE `tipo_contratto_id` = 2 LIMIT 1
+);
+
+INSERT INTO `contratti_template` (`nome`, `tipo_contratto_id`, `html_body`, `attivo`, `is_default`, `note`)
+SELECT
+  'Appendice standard — modifica tariffe',
+  3,
+  CONCAT(
+    '<p><strong>APPENDICE N&deg; {{appendice_numero}} ALL&rsquo;ALLEGATO A DEL</strong><br>',
+    'Contratto di trasporto n&deg; {{contratto_numero}}/{{anno}} del {{data_certa}} ',
+    'tra Aut.ti Pigliacelli S.p.A. e {{vettore_ragione_sociale}}.</p>',
+    '<p>Con la presente appendice si modificano le tariffe delle tratte di seguito indicate.</p>',
+    '<p>{{tabella_tratte}}</p>',
+    '<p>Il testo sopra e sotto la tabella &egrave; modificabile. ',
+    'La tabella delle tratte e il blocco firme in calce restano generati dal sistema.</p>'
+  ),
+  1,
+  1,
+  'Seed appendice tipo 3. Non togliere {{tabella_tratte}}.'
+FROM DUAL
+WHERE NOT EXISTS (
+  SELECT 1 FROM `contratti_template` WHERE `tipo_contratto_id` = 3 LIMIT 1
+);
+
+
+INSERT INTO sec_settings (set_name, set_value) VALUES
+    ('committente_legale_email_appendici', ''),
+    ('committente_legale_phone_appendici', '')
+ON DUPLICATE KEY UPDATE set_name = set_name;
+
+ALTER TABLE sec_users
+    ADD COLUMN IF NOT EXISTS committente_firma_ambito ENUM('tutti', 'quadro', 'appendici') NOT NULL DEFAULT 'tutti';

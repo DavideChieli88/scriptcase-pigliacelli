@@ -70,3 +70,37 @@ if ($statoId > 2) {
     sc_error_message('Contratto già oltre lo stato «Inviato al subvettore»: pre-invio non disponibile.');
     return;
 }
+
+$markerBody = $snap;
+if ($markerBody === '' || strlen($markerBody) < 50) {
+    sc_lookup(rsPreValMark, "
+        SELECT COALESCE(html_body_snapshot, '')
+        FROM contratti
+        WHERE id = " . (int)$docId . "
+        LIMIT 1
+    ", 'pigliacelli');
+    if (!empty({rsPreValMark[0][0]})) {
+        $markerBody = (string){rsPreValMark[0][0]};
+    }
+}
+$phMark = function ($name) {
+    return chr(123) . chr(123) . (string)$name . chr(125) . chr(125);
+};
+$hasMark = function ($html, $name) {
+    return preg_match('/\{\{\s*' . preg_quote((string)$name, '/') . '\s*\}\}/u', (string)$html) === 1;
+};
+$missing = array();
+if (!$hasMark($markerBody, 'tabella_tratte')) {
+    $missing[] = $phMark('tabella_tratte');
+}
+if ($tipoId === 1 && !$hasMark($markerBody, 'tabella_autisti')) {
+    $missing[] = $phMark('tabella_autisti');
+}
+if ($missing) {
+    $quali = implode(' e ', $missing);
+    sc_alert(
+        'Attenzione: nel testo manca ' . $quali
+        . '. La tabella corrispondente finisce in fondo al PDF. '
+        . 'Inserisci il segnaposto nel punto in cui deve comparire.'
+    );
+}

@@ -16,8 +16,62 @@ if ($docId <= 0 && isset([contrattoId]) && (int)[contrattoId] > 0) {
     $docId = (int)[contrattoId];
 }
 
-// Help SEMPRE (niente isset sul virtuale: in SC spesso fallisce e il campo resta vuoto)
-$help = "Pre-invio contratto #" . (int)$docId . "\n"
+$tipoId = (int){tipo_contratto_id};
+if ($docId > 0 && $tipoId <= 0) {
+    sc_lookup(rsPreTipo, "
+        SELECT COALESCE(tipo_contratto_id, 1)
+        FROM contratti
+        WHERE id = $docId
+        LIMIT 1
+    ", 'pigliacelli');
+    $tipoId = !empty({rsPreTipo[0][0]}) ? (int){rsPreTipo[0][0]} : 1;
+}
+
+$isAppendice = ($tipoId === 2 || $tipoId === 3);
+
+$helpTitolo = 'Pre-invio contratto #' . (int)$docId;
+if ($isAppendice && $docId > 0) {
+    $quadroId = (int)$docId;
+    $nApp = 1;
+    sc_lookup(rsPreAppSub, "
+        SELECT sc.subvettore_id
+        FROM subvettori_contratti sc
+        WHERE sc.contratto_id = " . (int)$docId . "
+        ORDER BY sc.id ASC
+        LIMIT 1
+    ", 'pigliacelli');
+    $subId = (int){rsPreAppSub[0][0]};
+    if ($subId > 0) {
+        sc_lookup(rsPreAppQ, "
+            SELECT c.id
+            FROM contratti c
+            INNER JOIN subvettori_contratti sc ON sc.contratto_id = c.id
+            WHERE sc.subvettore_id = " . (int)$subId . "
+              AND c.tipo_contratto_id = 1
+            ORDER BY c.id ASC
+            LIMIT 1
+        ", 'pigliacelli');
+        $quadroRaw = (int){rsPreAppQ[0][0]};
+        if ($quadroRaw > 0) {
+            $quadroId = $quadroRaw;
+        }
+        sc_lookup(rsPreAppN, "
+            SELECT COUNT(DISTINCT c.id)
+            FROM contratti c
+            INNER JOIN subvettori_contratti sc ON sc.contratto_id = c.id
+            WHERE sc.subvettore_id = " . (int)$subId . "
+              AND c.tipo_contratto_id IN (2, 3)
+              AND c.id <= " . (int)$docId . "
+        ", 'pigliacelli');
+        $nRaw = (int){rsPreAppN[0][0]};
+        if ($nRaw > 0) {
+            $nApp = $nRaw;
+        }
+    }
+    $helpTitolo = 'Appendice #' . $nApp . ' al contratto #' . $quadroId;
+}
+
+$help = $helpTitolo . "\n"
     . "1) Scegli il template (default gia selezionato)\n"
     . "2) Modifica il testo solo per QUESTO invio (il master non cambia)\n"
     . "3) Salva → PDF → posiziona firme → invio PEC\n"
@@ -26,6 +80,7 @@ $help = "Pre-invio contratto #" . (int)$docId . "\n"
     . "Nel Body HTML puoi scrivere i token tra doppie parentesi graffe.\n"
     . "In generazione PDF ogni token viene sostituito in automatico con il valore reale del contratto/subvettore.\n"
     . "Esempio: Numero contratto : " . $ph('contratto_numero') . " → diventa es. 1234\n"
+    . "Copia il token dalla riga e incollalo nel testo nel punto in cui deve comparire.\n"
     . "\n"
     . "Contratto:\n"
     . $line('Numero contratto', 'contratto_numero')
@@ -51,12 +106,30 @@ $help = "Pre-invio contratto #" . (int)$docId . "\n"
     . $line('Luogo di nascita', 'rapp_luogo_nascita')
     . $line('Prov. di nascita', 'rapp_prov_nascita')
     . $line('Data di nascita', 'rapp_data_nascita')
-    . "\n"
-    . "Appendice (tipo 2 e 3):\n"
-    . $line('Numero appendice', 'appendice_numero')
-    . $ph('tabella_tratte') . " = punto in cui il sistema inserisce la tabella tratte.\n"
-    . "Non toglierlo. Il blocco firme in calce resta generato dal sistema.\n"
-    . "\n"
+    . "\n";
+
+if ($isAppendice) {
+    $help .= "Appendice:\n"
+        . $line('Numero appendice', 'appendice_numero')
+        . "Le firme sono l'HTML dopo la tabella: Veroli, la data nel riquadro, IL COMMITTENTE, IL VETTORE, la ragione sociale.\n"
+        . "Si modificano dall'editor. Il PDF stampa quell'HTML in fondo pagina, non un blocco fisso.\n"
+        . "\n"
+        . "Tabelle di sistema (il PDF disegna le righe, non si modificano):\n"
+        . $line('Elenco tratte (Allegato A)', 'tabella_tratte')
+        . "Mettilo dopo il testo dell'appendice. Sopra il testo, sotto la tabella le firme.\n"
+        . "Il riquadro della data certa in testa e' solo del contratto quadro.\n"
+        . "Mezzi e autisti restano sul contratto quadro.\n"
+        . "Se lo togli, al salvataggio compare un avviso e la tabella va in fondo al PDF.\n";
+} else {
+    $help .= "Tabelle di sistema (il PDF disegna le righe, non si modificano):\n"
+        . $line('Elenco tratte (Allegato A)', 'tabella_tratte')
+        . $line('Elenco mezzi e autisti (Allegato B)', 'tabella_autisti')
+        . "Mettili dopo il blocco firme. Il contratto prima della prima tabella resta compatto. Da "
+        . $ph('tabella_tratte') . " in poi gli spazi dell'editor restano.\n"
+        . "Se ne togli uno, al salvataggio compare un avviso e quella tabella va in fondo al PDF.\n";
+}
+
+$help .= "\n"
     . "Nota: qui modifichi solo lo SNAPSHOT di questo contratto.\n"
     . "Il template master in «Template contratti» non viene alterato.";
 
@@ -64,17 +137,6 @@ $help = "Pre-invio contratto #" . (int)$docId . "\n"
 
 if ($docId <= 0) {
     return;
-}
-
-$tipoId = (int){tipo_contratto_id};
-if ($tipoId <= 0) {
-    sc_lookup(rsPreTipo, "
-        SELECT COALESCE(tipo_contratto_id, 1)
-        FROM contratti
-        WHERE id = $docId
-        LIMIT 1
-    ", 'pigliacelli');
-    $tipoId = !empty({rsPreTipo[0][0]}) ? (int){rsPreTipo[0][0]} : 1;
 }
 
 if ($tipoId !== 1 && $tipoId !== 2 && $tipoId !== 3) {

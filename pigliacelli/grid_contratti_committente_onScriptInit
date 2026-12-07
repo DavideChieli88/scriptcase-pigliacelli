@@ -1,0 +1,42 @@
+/**
+ * grid_contratti_committente → onScriptInit
+ *
+ * [usr_login] una sola volta, in $loginComm.
+ * Operatore (gruppo 3): nasconde Modifica su grid_contratti.
+ * Gruppo 5: filtra le righe di questa grid.
+ *   tutti      → tipi 1, 2 e 3
+ *   quadro     → solo tipo 1
+ *   appendici  → solo tipi 2 e 3
+ */
+
+$loginComm = trim((string)[usr_login]);
+$loginSql = str_replace("'", "''", $loginComm);
+
+sc_lookup(groupId, "SELECT group_id FROM sec_users_groups WHERE login = '" . $loginSql . "'");
+$groupId = {groupId[0][0]};
+
+// se sei operatore nascondi il tasto modifica
+if($groupId == 3) {
+	 sc_apl_conf('grid_contratti', 'lig_edit', 'off');
+} else {
+	 sc_apl_conf('grid_contratti', 'lig_edit', 'on');
+}
+
+$ambitoComm = '';
+sc_lookup(rsAmbitoGrid, "
+    SELECT LOWER(TRIM(COALESCE(NULLIF(u.committente_firma_ambito, ''), 'tutti')))
+    FROM sec_users u
+    INNER JOIN sec_users_groups g ON g.login = u.login AND g.group_id = 5
+    WHERE u.login = '" . $loginSql . "'
+      AND u.active = 'Y'
+    LIMIT 1
+", 'pigliacelli');
+if (isset({rsAmbitoGrid[0][0]})) {
+    $ambitoComm = trim((string){rsAmbitoGrid[0][0]});
+}
+
+if ($ambitoComm === 'quadro') {
+    sc_select_where(add) = "WHERE tipo_contratto_id = 1";
+} elseif ($ambitoComm === 'appendici') {
+    sc_select_where(add) = "WHERE tipo_contratto_id IN (2, 3)";
+}

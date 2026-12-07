@@ -1,0 +1,60 @@
+/**
+ * grid_documenti_visionare_firmare → Action Bar btn_firmato (PHP)
+ *
+ * Label: Documento firmato.
+ * Stesso blank di grid_documenti: easygn_download_file.
+ * Visibile solo su stato Firmato (onRecord).
+ */
+
+$documentoId = (int){id};
+
+if ($documentoId <= 0) {
+    sc_error_message('Documento non valido.');
+    return;
+}
+
+sc_lookup(rsVfDocFirmato, "
+    SELECT
+        COALESCE(easygn_file_id, ''),
+        COALESCE(firmato_il, ''),
+        COALESCE(easygn_workflow_id, ''),
+        LOWER(TRIM(COALESCE(modalita, ''))),
+        COALESCE(stato_documento_id, 0)
+    FROM documenti
+    WHERE id = $documentoId
+    LIMIT 1
+", 'pigliacelli');
+
+if ({rsVfDocFirmato} === false || !isset({rsVfDocFirmato[0][0]})) {
+    sc_error_message('Documento non trovato.');
+    return;
+}
+
+$fileId = trim((string){rsVfDocFirmato[0][0]});
+$firmatoIl = trim((string){rsVfDocFirmato[0][1]});
+$wfId = trim((string){rsVfDocFirmato[0][2]});
+$mod = trim((string){rsVfDocFirmato[0][3]});
+$statoId = (int){rsVfDocFirmato[0][4]};
+$firmato = (
+    $firmatoIl !== ''
+    && strcasecmp($firmatoIl, 'null') !== 0
+    && strpos($firmatoIl, '0000-00-00') !== 0
+);
+
+if ($mod !== 'firma') {
+    sc_error_message('Download EasyGN disponibile solo per documenti da firmare.');
+    return;
+}
+if (!$firmato && $statoId !== 7) {
+    sc_error_message('Il documento firmato non è ancora disponibile.');
+    return;
+}
+if ($fileId === '' && $wfId === '') {
+    sc_error_message('PDF firmato non ancora sincronizzato da EasyGN (file_id/workflow vuoti).');
+    return;
+}
+
+[documentoId] = $documentoId;
+[contrattoId] = 0;
+unset($_SESSION['contrattoId']);
+sc_redir('easygn_download_file', documentoId=[documentoId], '_blank');

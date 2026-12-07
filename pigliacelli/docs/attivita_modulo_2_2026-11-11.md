@@ -25,7 +25,7 @@ Cross-ref: `mail_erik_risposta_flavia_2026-12-03.md`, `mail_flavia_risposta_2026
 | B10 | Doppio invio | Mail 06/11 chiedeva di eliminarlo → call 17/11: **mantenere**. 03/12 Erik a Flavia: vale **solo per il contratto**. | **Chiuso 03/12: solo contratto** |
 | B11 | Due mail di firma a Marcello | 03/12 Erik: la prima è l’invio automatico, la seconda il pulsante di sollecito. Resta la differenza di nome («subvettore» / ragione sociale), non citata nella risposta. | **Spiegato 03/12** |
 | B12 | Rifiuto documento del vettore | `form_documenti` onAfterUpdate. 03/12 Erik: test interno, arrivate sia la notifica sia la mail. | **Verificato 03/12** |
-| B13 | PEC e OTP distinti | Flavia 02/12: due PEC e due OTP. Erik 03/12 propone invece un campo sul profilo firmatario (Tutti / Contratto quadro / Appendici) e dice che la mail di Marcello la cambiano loro. In attesa di conferma. | **Proposta 03/12, non confermata** |
+| B13 | PEC e OTP distinti | Quadro: `committente_legale_email` + `committente_legale_phone`. Appendici: `committente_legale_email_appendici` + `committente_legale_phone_appendici`. Nome sempre `committente_legale_nome_completo`. Scelta sull'utente gruppo 5: `sec_users.committente_firma_ambito` (tutti / quadro / appendici). SQL `migration_committente_firma_ambito.sql`. | **In codice, da pubblicare** |
 | B14 | Appendice anche se la tariffa scende | 03/12 Erik conferma la deduzione di Flavia. I job scartano solo importo nullo o ≤ 0. | **Confermato 03/12** |
 
 ---
@@ -57,7 +57,7 @@ Cross-ref: `mail_erik_risposta_flavia_2026-12-03.md`, `mail_flavia_risposta_2026
 | N1 | NEW | Template HTML contratto + appendici + firme | Alta | Da fare (test 21/12) |
 | B11 | BUGFIX | Due mail a Marcello (auto + sollecito) | Alta | Spiegato 03/12 |
 | B12 | BUGFIX | Rifiuto doc vettore: mail + notifica | Alta | Verificato 03/12 |
-| B13 | BUGFIX | PEC/OTP contratto vs appendici | Alta | Proposta 03/12, non confermata |
+| B13 | BUGFIX | PEC/OTP contratto vs appendici | Alta | In codice, da pubblicare |
 | B14 | CONFERMA | Appendice su tariffa in diminuzione | — | Confermato 03/12 |
 
 ---

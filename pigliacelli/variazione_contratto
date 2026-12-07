@@ -305,7 +305,9 @@ if ($useHtmlAppendice && strpos($htmlSnap, $markerTratte) !== false) {
     $htmlBefore = $htmlSnap;
 }
 
-$writeAppendiceHtml = function ($html) use ($pdf, $contentX, $marginB, $sigBlockH) {
+$htmlBreakB = $marginB;
+
+$writeAppendiceHtml = function ($html) use ($pdf, $contentX, $htmlBreakB) {
     $html = trim((string)$html);
     if ($html === '') {
         return;
@@ -314,7 +316,7 @@ $writeAppendiceHtml = function ($html) use ($pdf, $contentX, $marginB, $sigBlock
     if (method_exists($pdf, 'setPageOrientation')) {
         $pdf->setPageOrientation('L');
     }
-    $pdf->SetAutoPageBreak(true, $marginB + $sigBlockH);
+    $pdf->SetAutoPageBreak(true, $htmlBreakB);
     $pdf->SetX($contentX);
     if (method_exists($pdf, 'writeHTML')) {
         $pdf->writeHTML($html, true, false, true, false, '');
@@ -387,43 +389,16 @@ if ($useHtmlAppendice && trim(strip_tags($htmlAfter)) !== '') {
 }
 
 $pageH = $refreshPageH();
-if ($yRow + $sigBlockH > $pageH - $marginB) {
-    $pdf->AddPage('L');
-    $pdf->SetMargins($marginL, $marginT, $marginR);
-}
-
-$pageH = $refreshPageH();
 $sigAnchorY = $pageH - $marginB - $sigBlockH;
 $sigPage = method_exists($pdf, 'getPage') ? (int)$pdf->getPage() : 1;
 
-$pdf->SetFont('Arial', 'B', 13);
-$pdf->SetXY($contentX, $sigAnchorY + 20);
-$pdf->Cell(0, 7, 'Veroli,', 0, 0, 'L');
-$annoBoxX = $contentX + 48;
-$annoBoxY = $sigAnchorY + 21.8;
-$annoBoxW = 32;
-$annoBoxH = 5.8;
-$pdf->Rect($annoBoxX, $annoBoxY, $annoBoxW, $annoBoxH, 'D');
-$pdf->SetXY($annoBoxX, $annoBoxY + 0.2);
-$pdf->Cell($annoBoxW, $annoBoxH, date('d/m/Y'), 0, 1, 'C');
-$pdf->SetXY($contentX, $sigAnchorY + 31);
-$pdf->Cell(100, 7, 'IL COMMITTENTE', 0, 0, 'L');
-$pdf->SetXY($tableX + $tableW - 60, $sigAnchorY + 31);
-$pdf->Cell(60, 7, 'IL VETTORE', 0, 1, 'R');
-$pdf->SetXY($contentX, $sigAnchorY + 42);
-$pdf->SetFont('Arial', 'B', 12);
-$pdf->Cell(110, 7, 'Autotrasporti Pigliacelli SpA', 0, 1, 'L');
-
-// Riquadri statici, stessa riga sotto le scritte dell'ultima pagina.
-// Il blocco firme è ancorato al fondo (anche se la tabella tratte ha più pagine):
-// committente a destra di "IL COMMITTENTE", vettore sotto "IL VETTORE".
 $sigBoxH = 13;
-$sigBoxY = $sigAnchorY + 39;
-$sigBoxXCommittente = $contentX + 80;
-$sigBoxWVettore = 75;
-$sigBoxXVettore = $tableX + $tableW - $sigBoxWVettore;
-$easygnSignPush('committente', $sigPage, $sigBoxXCommittente, $sigBoxY, 70, $sigBoxH);
-$easygnSignPush('vettore', $sigPage, $sigBoxXVettore, $sigBoxY, $sigBoxWVettore, $sigBoxH);
+    $sigBoxY = $sigAnchorY + 39;
+    $sigBoxXCommittente = $contentX + 80;
+    $sigBoxWVettore = 75;
+    $sigBoxXVettore = $tableX + $tableW - $sigBoxWVettore;
+    $easygnSignPush('committente', $sigPage, $sigBoxXCommittente, $sigBoxY, 70, $sigBoxH);
+    $easygnSignPush('vettore', $sigPage, $sigBoxXVettore, $sigBoxY, $sigBoxWVettore, $sigBoxH);
 $contrattiAttachEasygnSignMeta($pdf, $easygnSignVisuals);
 
 // --- Output: anteprima browser (default) oppure salvataggio per campo Document filename ---

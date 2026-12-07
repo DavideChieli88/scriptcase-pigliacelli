@@ -15,10 +15,17 @@ $line = function ($label, $name) use ($ph) {
     return $label . ' : ' . $ph($name) . "\n";
 };
 
+$tipoTpl = (int){tipo_contratto_id};
+if ($tipoTpl !== 2 && $tipoTpl !== 3) {
+    $tipoTpl = 1;
+}
+$isAppendice = ($tipoTpl === 2 || $tipoTpl === 3);
+
 $help = "Placeholder disponibili\n"
     . "Nel Body HTML puoi scrivere i token tra doppie parentesi graffe.\n"
     . "In generazione PDF ogni token viene sostituito in automatico con il valore reale del contratto/subvettore.\n"
     . "Esempio: Numero contratto : " . $ph('contratto_numero') . " → diventa es. 1234\n"
+    . "Copia il token dalla riga e incollalo nel Body HTML nel punto in cui deve comparire.\n"
     . "\n"
     . "Contratto:\n"
     . $line('Numero contratto', 'contratto_numero')
@@ -44,7 +51,30 @@ $help = "Placeholder disponibili\n"
     . $line('Luogo di nascita', 'rapp_luogo_nascita')
     . $line('Prov. di nascita', 'rapp_prov_nascita')
     . $line('Data di nascita', 'rapp_data_nascita')
-    . "\n"
+    . "\n";
+
+if ($isAppendice) {
+    $help .= "Appendice:\n"
+        . $line('Numero appendice', 'appendice_numero')
+        . "Le firme sono l'HTML dopo la tabella: Veroli, la data nel riquadro, IL COMMITTENTE, IL VETTORE, la ragione sociale.\n"
+        . "Si modificano dall'editor. Il PDF stampa quell'HTML in fondo pagina, non un blocco fisso.\n"
+        . "\n"
+        . "Tabelle di sistema (il PDF disegna le righe, non si modificano):\n"
+        . $line('Elenco tratte (Allegato A)', 'tabella_tratte')
+        . "Mettilo dopo il testo dell'appendice. Sopra il testo, sotto la tabella le firme.\n"
+        . "Il riquadro della data certa in testa e' solo del contratto quadro.\n"
+        . "Mezzi e autisti restano sul contratto quadro.\n"
+        . "Se lo togli, al salvataggio compare un avviso e la tabella va in fondo al PDF.\n";
+} else {
+    $help .= "Tabelle di sistema (il PDF disegna le righe, non si modificano):\n"
+        . $line('Elenco tratte (Allegato A)', 'tabella_tratte')
+        . $line('Elenco mezzi e autisti (Allegato B)', 'tabella_autisti')
+        . "Mettili dopo il blocco firme. Il contratto prima della prima tabella resta compatto. Da "
+        . $ph('tabella_tratte') . " in poi gli spazi dell'editor restano.\n"
+        . "Se ne togli uno, al salvataggio compare un avviso e quella tabella va in fondo al PDF.\n";
+}
+
+$help .= "\n"
     . "Nota: questo form modifica il template MASTER.\n"
     . "I contratti gia creati tengono il loro snapshot finche non lo aggiorni nel pre-invio.\n"
     . "Firme di default: pulsante Posiziona firme, dopo aver salvato l'HTML.\n"

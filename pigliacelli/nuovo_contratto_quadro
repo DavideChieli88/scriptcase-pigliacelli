@@ -122,6 +122,7 @@ if ($templateId <= 0) {
         SELECT id
         FROM contratti_template
         WHERE attivo = 1
+          AND COALESCE(tipo_contratto_id, 1) = 1
         ORDER BY is_default DESC, id ASC
         LIMIT 1
     ", 'pigliacelli');

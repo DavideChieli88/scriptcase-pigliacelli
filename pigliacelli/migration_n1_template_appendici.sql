@@ -27,8 +27,15 @@ SELECT
     '<p>Con la presente appendice si aggiornano le tratte di seguito indicate, ',
     'alle condizioni economiche riportate in tabella.</p>',
     '<p>{{tabella_tratte}}</p>',
-    '<p>Il testo sopra e sotto la tabella &egrave; modificabile. ',
-    'La tabella delle tratte e il blocco firme in calce restano generati dal sistema.</p>'
+    '<table cellpadding="1" cellspacing="0" border="0" width="100%"><tr>',
+    '<td width="70"><font size="13"><b>Veroli,</b></font></td>',
+    '<td width="90" align="center" border="1"><font size="12"><b>{{data_certa}}</b></font></td>',
+    '<td></td></tr></table>',
+    '<table cellpadding="2" cellspacing="0" border="0" width="100%">',
+    '<tr><td width="70%" align="left"><font size="13"><b>IL COMMITTENTE</b></font></td>',
+    '<td width="30%" align="right"><font size="13"><b>IL VETTORE</b></font></td></tr>',
+    '<tr><td align="left"><font size="12"><b>Autotrasporti Pigliacelli SpA</b></font></td><td></td></tr>',
+    '</table>'
   ),
   1,
   1,
@@ -63,3 +70,5 @@ UPDATE `contratti_template`
 SET attivo = 0,
     is_default = 0
 WHERE tipo_contratto_id = 3;
+
+

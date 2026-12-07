@@ -641,18 +641,45 @@ if ($signerSurnameClean === '') {
     $signerSurnameClean = 'NA';
 }
 
-// Secondo firmatario (committente): sempre presente; layout coordinate solo per tipo_contratto_id
-$committenteEmail = trim($sc_setting('committente_legale_email', ''));
-$committentePhone = trim($sc_setting('committente_legale_phone', ''));
+// Secondo firmatario (committente). Nome sempre lo stesso.
+// Quadro (tipo 1): committente_legale_email / committente_legale_phone.
+// Appendici (tipo 2 e 3): committente_legale_email_appendici / committente_legale_phone_appendici.
+// sec_users.committente_firma_ambito (gruppo 5): tutti | quadro | appendici.
+$firmaAppendice = ((int)$tipoContrattoId === 2 || (int)$tipoContrattoId === 3);
+$ambitoAmmesso = $firmaAppendice ? "('tutti','appendici')" : "('tutti','quadro')";
+sc_lookup(rsAmbitoFirma, "
+    SELECT 1
+    FROM sec_users u
+    INNER JOIN sec_users_groups g ON g.login = u.login
+    WHERE g.group_id = 5
+      AND u.active = 'Y'
+      AND LOWER(TRIM(COALESCE(NULLIF(u.committente_firma_ambito, ''), 'tutti'))) IN " . $ambitoAmmesso . "
+    LIMIT 1
+");
+if (!isset({rsAmbitoFirma[0][0]})) {
+    if ($firmaAppendice) {
+        $fail('Nessun utente committente (gruppo 5) ha il profilo firme sulle appendici.');
+    }
+    $fail('Nessun utente committente (gruppo 5) ha il profilo firme sul contratto quadro.');
+}
+if ($firmaAppendice) {
+    $committenteEmailKey = 'committente_legale_email_appendici';
+    $committentePhoneKey = 'committente_legale_phone_appendici';
+} else {
+    $committenteEmailKey = 'committente_legale_email';
+    $committentePhoneKey = 'committente_legale_phone';
+}
+$committenteEmail = trim($sc_setting($committenteEmailKey, ''));
+$committentePhone = trim($sc_setting($committentePhoneKey, ''));
 $committenteNomeCompleto = trim($sc_setting('committente_legale_nome_completo', ''));
 $committenteNameParts = preg_split('/\s+/u', $committenteNomeCompleto, 2);
 $committenteName = trim((string)($committenteNameParts[0] ?? ''));
 $committenteSurname = trim((string)($committenteNameParts[1] ?? ''));
 if ($committenteEmail === '') {
-    $fail('Email committente legale mancante in sec_settings (committente_legale_email).');
+    $fail('Email committente legale mancante in sec_settings (' . $committenteEmailKey . ').');
 }
 if ($committentePhone === '') {
-    $fail('Telefono committente legale mancante in sec_settings (committente_legale_phone).');
+    $fail('Telefono committente legale mancante in sec_settings (' . $committentePhoneKey . ').');
 }
 if ($committenteName === '') {
     $fail('Nome committente legale mancante in sec_settings (committente_legale_nome_completo).');

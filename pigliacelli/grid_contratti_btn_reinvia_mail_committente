@@ -285,9 +285,29 @@ if (!is_array($meta)) {
     $meta = array();
 }
 
+$ragioneSociale = trim((string){rsGccCtr[0][2]});
+$subvettoreIdGcc = isset({rsGccCtr[0][3]}) ? (int){rsGccCtr[0][3]} : 0;
+$tipoGcc = isset({rsGccCtr[0][4]}) ? (int){rsGccCtr[0][4]} : 1;
+
 $to = isset($meta['committente_email']) ? trim((string)$meta['committente_email']) : '';
 if (!gcc_email_valida($to)) {
-    $to = gcc_setting('committente_legale_email');
+    $appendiceMail = ($tipoGcc === 2 || $tipoGcc === 3);
+    $ambitoOk = $appendiceMail ? "('tutti','appendici')" : "('tutti','quadro')";
+    sc_lookup(rsGccAmbito, "
+        SELECT 1
+        FROM sec_users u
+        INNER JOIN sec_users_groups g ON g.login = u.login
+        WHERE g.group_id = 5
+          AND u.active = 'Y'
+          AND LOWER(TRIM(COALESCE(NULLIF(u.committente_firma_ambito, ''), 'tutti'))) IN " . $ambitoOk . "
+        LIMIT 1
+    ", 'pigliacelli');
+    $to = '';
+    if (isset({rsGccAmbito[0][0]})) {
+        $to = $appendiceMail
+            ? gcc_setting('committente_legale_email_appendici')
+            : gcc_setting('committente_legale_email');
+    }
 }
 $nome = isset($meta['committente_nome']) ? trim((string)$meta['committente_nome']) : '';
 if ($nome === '') {
@@ -297,9 +317,6 @@ if ($nome === '') {
     $nome = 'Gentile firmatario';
 }
 $link = isset($meta['link_committente']) ? trim((string)$meta['link_committente']) : '';
-$ragioneSociale = trim((string){rsGccCtr[0][2]});
-$subvettoreIdGcc = isset({rsGccCtr[0][3]}) ? (int){rsGccCtr[0][3]} : 0;
-$tipoGcc = isset({rsGccCtr[0][4]}) ? (int){rsGccCtr[0][4]} : 1;
 $docLabel = gcc_doc_label($contrattoId, $subvettoreIdGcc, $tipoGcc);
 
 if (!gcc_email_valida($to)) {

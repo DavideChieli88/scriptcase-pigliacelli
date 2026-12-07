@@ -41,7 +41,7 @@ Prerequisiti DB: `migration_n1_contratti_template_min.sql` + `migration_n1_templ
 
 1. Action Bar: bottone **PHP** (non più Link diretto a `send_magic_link`)
 2. Codice: `grid_contratti_btn_send_magic_link_to_subvector`
-3. Tipi 1, 2 e 3 aprono la form. Il tipo 2/3 genera il PDF con `variazione_contratto`: il token `{{tabella_tratte}}` è il punto della tabella di sistema. Il blocco firme in calce resta nel report.
+3. Tipi 1, 2 e 3 aprono la form. Il tipo 2/3 genera il PDF con `variazione_contratto`: il token `{{tabella_tratte}}` è il punto della tabella di sistema. Il blocco firme in calce resta nel report. Il tipo 1 usa `{{tabella_tratte}}` (Allegato A) e `{{tabella_autisti}}` (Allegato B, mezzi e autisti). Se al salvataggio manca un token richiesto, un avviso lo segnala e quella tabella va in fondo al PDF. `help_placeholders` elenca i token da copiare per quel tipo: quadro entrambe le tabelle, appendice solo tratte e `{{appendice_numero}}`.
 
 ## 3) Blank firme
 

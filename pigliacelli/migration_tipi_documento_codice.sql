@@ -8,7 +8,6 @@
 
 ALTER TABLE `tipi_documento`
   ADD COLUMN `codice` VARCHAR(64) NULL
-    COMMENT 'Chiave stabile, univoca. Minuscolo con underscore.'
     AFTER `nome`,
   ADD UNIQUE KEY `uq_tipi_documento_codice` (`codice`);
 

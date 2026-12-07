@@ -37,4 +37,5 @@ Salvare la form non riporta 8 a 5. In inbox restano solo l'anteprima del PDF.
 - `form_documenti_onAfterUpdate` (non forza più `=2` su N2)
 - `web_hook_firma` (`=7` se modalita=firma e firma ok; `=8` se rifiuto, `webhook_mark_documento_firma_rifiutata`)
 - Inbox subv: `grid_documenti_visionare_firmare_subvectors_*` + patch `easygn_start_wf_docs` (N2 firma). Stato 8: niente `btn_firma`
+- Griglia staff `grid_documenti`: `view_doc` (posiziona firme, stato ≠ 8 e non firmato) e `btn_firmato` (`easygn_download_file` se firmato o stato 7). `download_file` resta il PDF originale
 - Setup: [`grid_documenti_visionare_firmare_subvectors_SETUP.md`](grid_documenti_visionare_firmare_subvectors_SETUP.md)

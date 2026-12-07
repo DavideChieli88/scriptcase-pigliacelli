@@ -500,6 +500,29 @@ function webhook_set_stato_contratto($contrattoId, $statoNome, $tipo, $status)
     return true;
 }
 
+function webhook_committente_email_for_tipo($tipoId)
+{
+    $tipoId = (int)$tipoId;
+    $appendice = ($tipoId === 2 || $tipoId === 3);
+    $ambitoOk = $appendice ? "('tutti','appendici')" : "('tutti','quadro')";
+    sc_lookup(rsWhAmbito, "
+        SELECT 1
+        FROM sec_users u
+        INNER JOIN sec_users_groups g ON g.login = u.login
+        WHERE g.group_id = 5
+          AND u.active = 'Y'
+          AND LOWER(TRIM(COALESCE(NULLIF(u.committente_firma_ambito, ''), 'tutti'))) IN " . $ambitoOk . "
+        LIMIT 1
+    ");
+    if (!isset({rsWhAmbito[0][0]})) {
+        return '';
+    }
+    if ($appendice) {
+        return trim((string)webhook_setting('committente_legale_email_appendici', ''));
+    }
+    return trim((string)webhook_setting('committente_legale_email', ''));
+}
+
 function webhook_setting($name, $default = '')
 {
     $safeName = webhook_sql_quote(trim((string)$name));
@@ -986,18 +1009,29 @@ function webhook_send_completato_committente_email($contrattoId, $to, $displayNa
     if ($nome === '') {
         $nome = 'Gentile committente';
     }
-    $titolo = 'Contratto completato #' . (int)$contrattoId;
-    $testo = $nome . ",\n\n"
-        . "Il contratto #" . (int)$contrattoId . " è stato firmato da ambo le parti ed è completo.\n";
+    $docMail = webhook_doc_label_for_contratto($contrattoId);
+    $isAppMail = !empty($docMail['is_appendice']);
+    if ($isAppMail) {
+        $nomeDoc = 'Appendice #' . (int)$docMail['n'] . ' del contratto #' . (int)$docMail['quadro_id'];
+        $titolo = $nomeDoc . ' completata';
+        $frase = $nomeDoc . ' è stata firmata da ambo le parti ed è completa.';
+        $fraseHtml = '<strong>Appendice #' . (int)$docMail['n'] . '</strong> del contratto <strong>#'
+            . (int)$docMail['quadro_id'] . '</strong> è stata firmata da ambo le parti ed è completa.';
+    } else {
+        $titolo = 'Contratto completato #' . (int)$contrattoId;
+        $frase = 'Il contratto #' . (int)$contrattoId . ' è stato firmato da ambo le parti ed è completo.';
+        $fraseHtml = 'Il contratto <strong>#' . (int)$contrattoId . '</strong> è stato firmato da ambo le parti ed è completo.';
+    }
+    $testo = $nome . ",\n\n" . $frase . "\n";
     if ($loginUrl !== '') {
-        $testo .= "Può consultare il contratto nell'area di gestione:\n" . $loginUrl . "\n\n";
+        $testo .= "Può consultare il documento nell'area di gestione:\n" . $loginUrl . "\n\n";
     }
     $testo .= "Messaggio automatico — non rispondere.";
     $safeNome = htmlspecialchars($nome, ENT_QUOTES, 'UTF-8');
     $safeLoginUrl = htmlspecialchars($loginUrl, ENT_QUOTES, 'UTF-8');
     $mailLogoUrl = webhook_mail_logo_src();
     $inner = '<p style="margin:0 0 16px;">' . $safeNome . ',</p>'
-        . '<p style="margin:0 0 20px;">Il contratto <strong>#' . (int)$contrattoId . '</strong> è stato firmato da ambo le parti ed è completo.</p>';
+        . '<p style="margin:0 0 20px;">' . $fraseHtml . '</p>';
     if ($loginUrl !== '') {
         $inner .= '<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 8px;"><tr>'
             . '<td align="center" bgcolor="#5b2d8e" style="border-radius:8px;background-color:#5b2d8e;">'
@@ -1115,7 +1149,15 @@ function webhook_doc_label_for_contratto($contrattoId)
     $refHtml = 'il contratto <strong>#' . $contrattoId . '</strong>';
     $titolo = 'Firma contratto #' . $contrattoId . ' — link di firma digitale (committente)';
     if ($contrattoId <= 0) {
-        return array('subject' => $titolo, 'ref_txt' => $refTxt, 'ref_html' => $refHtml, 'short' => $short);
+        return array(
+            'subject' => $titolo,
+            'ref_txt' => $refTxt,
+            'ref_html' => $refHtml,
+            'short' => $short,
+            'is_appendice' => 0,
+            'n' => 0,
+            'quadro_id' => $contrattoId,
+        );
     }
     sc_lookup(rsWhDocMeta, "
         SELECT COALESCE(c.tipo_contratto_id, 1), sc.subvettore_id
@@ -1128,7 +1170,15 @@ function webhook_doc_label_for_contratto($contrattoId)
     $tipo = isset({rsWhDocMeta[0][0]}) ? (int){rsWhDocMeta[0][0]} : 1;
     $subId = isset({rsWhDocMeta[0][1]}) ? (int){rsWhDocMeta[0][1]} : 0;
     if (($tipo !== 2 && $tipo !== 3) || $subId <= 0) {
-        return array('subject' => $titolo, 'ref_txt' => $refTxt, 'ref_html' => $refHtml, 'short' => $short);
+        return array(
+            'subject' => $titolo,
+            'ref_txt' => $refTxt,
+            'ref_html' => $refHtml,
+            'short' => $short,
+            'is_appendice' => 0,
+            'n' => 0,
+            'quadro_id' => $contrattoId,
+        );
     }
     $quadroId = $contrattoId;
     sc_lookup(rsWhQuadro, "
@@ -1161,6 +1211,9 @@ function webhook_doc_label_for_contratto($contrattoId)
         'ref_txt' => 'l\'appendice #' . $n . ' al contratto #' . $quadroId,
         'ref_html' => 'l\'appendice <strong>#' . $n . '</strong> al contratto <strong>#' . $quadroId . '</strong>',
         'short' => $short,
+        'is_appendice' => 1,
+        'n' => $n,
+        'quadro_id' => $quadroId,
     );
 }
 
@@ -1472,7 +1525,9 @@ function webhook_maybe_send_committente_mail($contrattoId, $memberId)
     }
     $to = isset($meta['committente_email']) ? trim((string)$meta['committente_email']) : '';
     if ($to === '' || !webhook_email_valida($to)) {
-        $to = trim((string)webhook_setting('committente_legale_email', ''));
+        sc_lookup(rsWhTipoMail, "SELECT COALESCE(tipo_contratto_id, 1) FROM contratti WHERE id = " . (int)$contrattoId . " LIMIT 1");
+        $tipoMail = isset({rsWhTipoMail[0][0]}) ? (int){rsWhTipoMail[0][0]} : 1;
+        $to = webhook_committente_email_for_tipo($tipoMail);
     }
     $nome = isset($meta['committente_nome']) ? trim((string)$meta['committente_nome']) : '';
     if ($nome === '') {

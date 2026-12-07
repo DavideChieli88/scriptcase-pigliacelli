@@ -712,35 +712,7 @@ $renderContrattoPlain = function ($plain) use ($pdf, $ch, $vspaceSm, $vspaceLg, 
     $plain = str_replace('ISO 9001/2015 e', "ISO 9001/2015 e\n\n", $plain);
     $plain = preg_replace('/\n((?:Art\.|ART\.|ARTICOLO)\s*\d+\))/u', "\n\n$1", $plain);
 
-    // Blocchi firma: layout fisso come PDF riferimento (tab + underscore allineati)
-    $sigLineLabels = "            COMMITTENTE \t\t\t\t                                                      VETTORE\t";
-    $sigLineUnders = "\t\t" . $firma_committente . "\t\t\t\t\t                                        " . $firma_vettore;
-    $sig1 = "Letto, confermato e sottoscritto.\n\n\n"
-        . 'Veroli, ' . $data_certa . "\n"
-        . $sigLineLabels . "\n"
-        . $sigLineUnders;
-    $sig2 = "Letto, confermato e sottoscritto.\n\n\n"
-        . 'Veroli, ' . $data_certa . "\n"
-        . $sigLineLabels;
-
-    // Match flessibile (HTML → plain ha \n\n tra i <p>; template collassato "COMMITTENTE VETTORE")
-    $sigBlockRe = '/Letto,\s*confermato\s*e\s*sottoscritto\.\s*Veroli,\s*[^\n]+\s*COMMITTENTE\s+VETTORE\s*(?:[^\nA]*_{3,}[^\n]*)?/u';
-    $plain = preg_replace($sigBlockRe, $sig1, $plain, 1);
-    $plain = preg_replace($sigBlockRe, $sig2, $plain, 1);
-
-    // Fallback: solo "Letto..." senza Veroli/COMMITTENTE (template incompleto)
-    if (!preg_match('/COMMITTENTE[^\n]*VETTORE/u', $plain)) {
-        $nLetto = 0;
-        $plain = preg_replace_callback(
-            '/Letto,\s*confermato\s*e\s*sottoscritto\./u',
-            function ($m) use (&$nLetto, $sig1, $sig2) {
-                $nLetto++;
-                return ($nLetto === 1) ? $sig1 : $sig2;
-            },
-            $plain,
-            2
-        );
-    }
+    // Le firme restano nel testo del template. Il report non ne aggiunge.
 
     // Garantisce gap verticale dopo "Letto..." (2 blank lines → MultiCell + vspace)
     $plain = preg_replace(
@@ -802,6 +774,8 @@ $renderContrattoPlain = function ($plain) use ($pdf, $ch, $vspaceSm, $vspaceLg, 
     }
 };
 
+$quadroSteps = null;
+
 if ($htmlContratto !== '' && $htmlFromSnapshot) {
     // HTML Editor (template / snapshot): render diretto, densita' ~13 pag
     $htmlRender = (string)$htmlContratto;
@@ -811,104 +785,87 @@ if ($htmlContratto !== '' && $htmlFromSnapshot) {
     $htmlRender = preg_replace('/mso-[a-z-]+:[^;]+;?/i', '', $htmlRender);
     $htmlRender = str_replace("\xc2\xa0", '&nbsp;', $htmlRender);
 
-    // Compatta densita' (target ~13 pag totali con allegati)
-    $htmlRender = preg_replace('/line-height\s*:\s*[^;]+;?/i', 'line-height:1.0;', $htmlRender);
-    $htmlRender = preg_replace('/margin\s*:\s*[^;]+;?/i', 'margin:0 0 1pt 0;', $htmlRender);
-    $htmlRender = preg_replace('/margin-(top|bottom)\s*:\s*[^;]+;?/i', '', $htmlRender);
-    $htmlRender = preg_replace('/padding\s*:\s*[^;]+;?/i', 'padding:0;', $htmlRender);
-    $htmlRender = preg_replace('/font-size\s*:\s*1[12]pt;?/i', 'font-size:10pt;', $htmlRender);
-    $htmlRender = preg_replace('/<p[^>]*>\s*(?:&nbsp;|\xc2\xa0|\s|<br\s*\/?>)*\s*<\/p>/iu', '', $htmlRender);
-    $htmlRender = preg_replace('/(<br\s*\/?>\s*){2,}/i', '<br />', $htmlRender);
+    // Il testo dell'editor si stampa com'e', firme comprese. Il report non ne aggiunge.
 
-    // Firme: sempre tabella 50/50 + underscore (TinyMCE collassa gli spazi)
-    $fc = htmlspecialchars((string)$firma_committente, ENT_QUOTES, 'UTF-8');
-    $fv = htmlspecialchars((string)$firma_vettore, ENT_QUOTES, 'UTF-8');
-    $firmaTable = ''
-        . '<table cellpadding="4" cellspacing="0" border="0" width="100%">'
-        . '<tr>'
-        . '<td width="50%" align="left">'
-        . '<b>COMMITTENTE</b><br /><br />' . $fc
-        . '</td>'
-        . '<td width="50%" align="left">'
-        . '<b>VETTORE</b><br /><br />' . $fv
-        . '</td>'
-        . '</tr>'
-        . '</table>';
-
-    // 1) Veroli + COMMITTENTE nella STESSA <p> (con <br>) → lascia solo Veroli
-    $htmlRender = preg_replace(
-        '/(<p\b[^>]*>\s*(?:<[^>]+>\s*)*Veroli,\s*\d{1,2}\/\d{1,2}\/\d{2,4})'
-        . '((?:\s|<[^>]+>|<br\s*\/?>)*)'
-        . 'COMMITTENTE(?:\s|&nbsp;|&#160;|<[^>]*>)+VETTORE'
-        . '((?:\s|<[^>]+>|&nbsp;)*<\/p>)/iu',
-        '$1$3',
-        $htmlRender
-    );
-
-    // 2) Dopo Veroli,DATE: togli <p> etichette + underscore attaccati
-    $htmlRender = preg_replace(
-        '/(Veroli,\s*\d{1,2}\/\d{1,2}\/\d{2,4}(?:\s|<[^>]+>)*<\/p>)\s*'
-        . '(?:<(?:p|div)\b[^>]*>\s*(?:<[^>]+>\s*)*COMMITTENTE(?:\s|&nbsp;|&#160;|<[^>]*>)+VETTORE(?:\s|<[^>]+>|&nbsp;)*<\/(?:p|div)>\s*)'
-        . '(?:<(?:p|div)\b[^>]*>[^<]*_{4,}[^<]*<\/(?:p|div)>\s*)?/iu',
-        '$1',
-        $htmlRender
-    );
-
-    // 3) Qualunque residuo "COMMITTENTE … VETTORE" da solo (solo etichette corte)
-    $htmlRender = preg_replace_callback(
-        '/<(?:p|div)\b[^>]*>\s*((?:<[^>]+>\s*)*COMMITTENTE(?:\s|&nbsp;|&#160;|<[^>]*>)+VETTORE(?:\s|<[^>]+>|&nbsp;)*)<\/(?:p|div)>/iu',
-        function ($m) {
-            $plain = preg_replace('/\s+/u', ' ', trim(html_entity_decode(strip_tags($m[1]), ENT_QUOTES | ENT_HTML5, 'UTF-8')));
-            if (preg_match('/^COMMITTENTE\s+VETTORE\.?$/iu', $plain)) {
-                return '';
+    // Segnaposto tabelle: il token non va nel PDF, la tabella di sistema si disegna in quel punto.
+    // Senza token si resta sul comportamento precedente (allegati in coda).
+    $markerTratte = chr(123) . chr(123) . 'tabella_tratte' . chr(125) . chr(125);
+    $markerAutisti = chr(123) . chr(123) . 'tabella_autisti' . chr(125) . chr(125);
+    $htmlRender = preg_replace('/\{\{\s*tabella_tratte\s*\}\}/u', $markerTratte, $htmlRender);
+    $htmlRender = preg_replace('/\{\{\s*tabella_autisti\s*\}\}/u', $markerAutisti, $htmlRender);
+    $posMarks = array();
+    $posTratte = strpos($htmlRender, $markerTratte);
+    $posAutisti = strpos($htmlRender, $markerAutisti);
+    if ($posTratte !== false) {
+        $posMarks[$posTratte] = array('op' => 'tratte', 'len' => strlen($markerTratte));
+    }
+    if ($posAutisti !== false) {
+        $posMarks[$posAutisti] = array('op' => 'autisti', 'len' => strlen($markerAutisti));
+    }
+    $htmlMain = $htmlRender;
+    if ($posMarks) {
+        ksort($posMarks);
+        $steps = array();
+        $cursor = 0;
+        $isFirst = true;
+        foreach ($posMarks as $pos => $meta) {
+            $chunk = str_replace(
+                array($markerTratte, $markerAutisti),
+                '',
+                substr($htmlRender, $cursor, $pos - $cursor)
+            );
+            if ($isFirst) {
+                $htmlMain = $chunk;
+                $isFirst = false;
+            } else {
+                $steps[] = array('op' => 'html', 'html' => $chunk);
             }
-            return $m[0];
-        },
-        $htmlRender
-    );
-    $htmlRender = preg_replace(
-        '/<(?:p|div)\b[^>]*>\s*(?:<[^>]+>\s*)*(?:&nbsp;|\s)*_{5,}(?:&nbsp;|\s|_)*<\/(?:p|div)>/iu',
-        '',
-        $htmlRender
-    );
-
-    // 4) Dopo ogni "Veroli, gg/mm/aaaa" inserisci tabella firme (2 blocchi)
-    $htmlRender = preg_replace(
-        '/(<(?:p|div)\b[^>]*>\s*(?:<[^>]+>\s*)*Veroli,\s*\d{1,2}\/\d{1,2}\/\d{2,4}(?:\s|<[^>]+>)*<\/(?:p|div)>)/iu',
-        '$1' . $firmaTable,
-        $htmlRender
-    );
-
-    // Fallback: se non c'e' "Veroli, data", sostituisci blocco firme finale.
-    // MAI inserire <table> dentro un <p> aperto: writeHTML TCPDF rende pagina vuota.
-    if (strpos($htmlRender, '>' . $fc . '<') === false && strpos($htmlRender, $fc . '</td>') === false) {
-        $htmlRender = preg_replace(
-            '/(?:Firma\s*)?(?:<br\s*\/?>\s*)*'
-            . 'COMMITTENTE(?:\s|&nbsp;|&#160;|<[^>]*>){1,80}VETTORE'
-            . '(?:\s|&nbsp;|&#160;|<br\s*\/?>|_)*'
-            . '(?:_{5,}(?:\s|&nbsp;|&#160;|_)*_{5,})?'
-            . '(?:\s|&nbsp;|&#160;|<br\s*\/?>)*/iu',
-            '</p>' . $firmaTable . '<p>',
-            $htmlRender,
-            2
+            $steps[] = array('op' => $meta['op']);
+            $cursor = $pos + (int)$meta['len'];
+        }
+        $steps[] = array(
+            'op' => 'html',
+            'html' => str_replace(
+                array($markerTratte, $markerAutisti),
+                '',
+                substr($htmlRender, $cursor)
+            ),
         );
-        // Ripulisci <p> vuoti residui
-        $htmlRender = preg_replace('/<p[^>]*>\s*(?:&nbsp;|\s|<br\s*\/?>)*\s*<\/p>/iu', '', $htmlRender);
+        $quadroSteps = $steps;
     }
 
-    // Tieni insieme Letto + Veroli + tabella (evita pagina quasi vuota)
-    $htmlRender = preg_replace(
-        '/(<p\b[^>]*>\s*(?:<[^>]+>\s*)*Letto,\s*confermato\s*e\s*sottoscritto\.(?:\s|<[^>]+>)*<\/p>)'
-        . '(\s*(?:<div[^>]*>\s*<\/div>\s*)*)'
-        . '(<p\b[^>]*>\s*(?:<[^>]+>\s*)*Veroli,(?:(?!<\/p>).)*<\/p>)'
-        . '(\s*<table\b[^>]*>.*?<\/table>)/isu',
-        '<div nobr="true">$1$2$3$4</div>',
-        $htmlRender,
-        2
-    );
+    // Solo l'ultimo paragrafo chiuso prima di {{tabella_tratte}} va sopra l'Allegato A.
+    // Le firme del corpo (Veroli, COMMITTENTE, trattini) restano nel contratto.
+    $htmlSopraTratte = '';
+    if ($posMarks) {
+        $corpoPrima = preg_replace('/<p\b[^>]*>\s*$/i', '', $htmlMain);
+        if (preg_match('/^(.*)(<(?:p|div)\b[^>]*>.*<\/(?:p|div)>)\s*$/isu', trim($corpoPrima), $bloccoPrima)) {
+            $ultimoPrima = trim($bloccoPrima[2]);
+            $testoPrima = trim(html_entity_decode(strip_tags($ultimoPrima), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+            $testoPrima = preg_replace('/\s+/u', ' ', $testoPrima);
+            $eFirmaCorpo = (
+                stripos($testoPrima, 'COMMITTENTE') !== false
+                || preg_match('/_{5,}/', $testoPrima) === 1
+                || preg_match('/^Veroli,/iu', $testoPrima) === 1
+            );
+            if ($testoPrima !== '' && !$eFirmaCorpo && strlen($testoPrima) <= 4000) {
+                $htmlSopraTratte = $ultimoPrima;
+                $htmlMain = trim($bloccoPrima[1]);
+            }
+        }
+    }
 
-    $htmlRender = '<div style="font-family:Arial,Helvetica,sans-serif;font-size:9.5pt;line-height:1.0;text-align:justify;">'
-        . $htmlRender
+    // Corpo contratto compatto. Dal primo token tabella in poi il testo resta quello dell'editor.
+    $htmlMain = preg_replace('/line-height\s*:\s*[^;]+;?/i', 'line-height:1.0;', $htmlMain);
+    $htmlMain = preg_replace('/margin\s*:\s*[^;]+;?/i', 'margin:0 0 1pt 0;', $htmlMain);
+    $htmlMain = preg_replace('/margin-(top|bottom)\s*:\s*[^;]+;?/i', '', $htmlMain);
+    $htmlMain = preg_replace('/padding\s*:\s*[^;]+;?/i', 'padding:0;', $htmlMain);
+    $htmlMain = preg_replace('/font-size\s*:\s*1[12]pt;?/i', 'font-size:10pt;', $htmlMain);
+    $htmlMain = preg_replace('/<p[^>]*>\s*(?:&nbsp;|\xc2\xa0|\s|<br\s*\/?>)*\s*<\/p>/iu', '', $htmlMain);
+    $htmlMain = preg_replace('/(<br\s*\/?>\s*){2,}/i', '<br />', $htmlMain);
+
+    $htmlMain = '<div style="font-family:Arial,Helvetica,sans-serif;font-size:9.5pt;line-height:1.0;text-align:justify;">'
+        . $htmlMain
         . '</div>';
 
     $pdf->SetFont('Arial', '', 9.5);
@@ -918,10 +875,9 @@ if ($htmlContratto !== '' && $htmlFromSnapshot) {
     if (method_exists($pdf, 'setCellPaddings')) {
         $pdf->setCellPaddings(0.3, 0.15, 0.3, 0.15);
     }
-    // Guadagna ~1 riga/pagina sul footer automatico
     $pdf->SetAutoPageBreak(true, 8);
     if (method_exists($pdf, 'writeHTML')) {
-        $pdf->writeHTML($htmlRender, true, false, true, false, '');
+        $pdf->writeHTML($htmlMain, true, false, true, false, '');
     } else {
         $renderContrattoPlain(html_entity_decode(strip_tags($htmlContratto), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
     }
@@ -968,6 +924,13 @@ if ($mainPagesEnd >= 1) {
     $easygnSignPush('vettore', $mainPagesEnd, 105, 50, 100.01, 12.51);
 }
 
+if (!isset($htmlSopraTratte)) {
+    $htmlSopraTratte = '';
+}
+$drawAllegatoTratte = function () use (
+    $pdf, $applyDefaultPageSetup, $contrattoId, $subvector, $nome_vettore, $data_certa,
+    $htmlSopraTratte
+) {
 // --- ALLEGATO A (TARIFFE) - landscape, paginazione multi-pagina ---
 $pdf->AddPage('L', 'A4');
 $applyDefaultPageSetup();
@@ -1077,7 +1040,6 @@ $cellBorder = 0.25;
 $lineH_A = 4.4;
 $lineHHdr = 3.2;
 $multilineIdxA = array(2, 3, 4);
-$sigBlockH_A = 26;
 
 $refreshPageH_A = function () use ($pdf) {
     if (method_exists($pdf, 'getPageHeight')) {
@@ -1089,7 +1051,11 @@ $refreshPageH_A = function () use ($pdf) {
 $drawAllegatoAPageHeader = function ($continuation) use (
     $pdf, $marginL_A, $marginTop_A, $availableW, $contrattoId, $data_certa, $nome_vettore
 ) {
-    $pdf->SetXY($marginL_A, $marginTop_A);
+    if ($continuation || $pdf->GetY() < ($marginTop_A + 1)) {
+        $pdf->SetXY($marginL_A, $marginTop_A);
+    } else {
+        $pdf->SetX($marginL_A);
+    }
     $pdf->SetFont('Arial', 'B', 11);
     $titleA = $continuation ? 'ALLEGATO "A" (continua)' : 'ALLEGATO "A"';
     $pdf->Cell($availableW, 6, $titleA, 0, 1, 'L');
@@ -1145,14 +1111,38 @@ $drawAllegatoATableHeader = function () use (
     $pdf->SetFont('Arial', '', 8);
 };
 
+$introAllegatoA = trim((string)$htmlSopraTratte);
 $startAllegatoAPage = function ($continuation) use (
-    $pdf, $applyDefaultPageSetup, $drawAllegatoAPageHeader, $drawAllegatoATableHeader
+    $pdf, $applyDefaultPageSetup, $drawAllegatoAPageHeader, $drawAllegatoATableHeader,
+    $marginL_A, $marginTop_A, &$introAllegatoA, $hdrH_A, $rowMinH_A
 ) {
     if ($continuation) {
         $pdf->AddPage('L', 'A4');
         $applyDefaultPageSetup();
     }
     $pdf->SetAutoPageBreak(FALSE);
+    if (!$continuation && $introAllegatoA !== '') {
+        $pdf->SetXY($marginL_A, $marginTop_A);
+        $pdf->SetFont('Arial', '', 10);
+        if (method_exists($pdf, 'setCellHeightRatio')) {
+            $pdf->setCellHeightRatio(1.15);
+        }
+        $bloccoSopra = '<div style="font-family:Arial,Helvetica,sans-serif;font-size:10pt;">'
+            . $introAllegatoA
+            . '</div>';
+        if (method_exists($pdf, 'writeHTML')) {
+            $pdf->writeHTML($bloccoSopra, true, false, true, false, '');
+        }
+        $introAllegatoA = '';
+        $pdf->SetAutoPageBreak(FALSE);
+        $pageHOra = method_exists($pdf, 'getPageHeight') ? (float)$pdf->getPageHeight() : 210.0;
+        $serveTabellaA = 18 + (float)$hdrH_A + (float)$rowMinH_A + 8;
+        if (($pageHOra - $pdf->GetY()) < $serveTabellaA) {
+            $pdf->AddPage('L', 'A4');
+            $applyDefaultPageSetup();
+            $pdf->SetAutoPageBreak(FALSE);
+        }
+    }
     $drawAllegatoAPageHeader($continuation);
     $drawAllegatoATableHeader();
 };
@@ -1220,41 +1210,34 @@ foreach ($allegatoARows as $r) {
 
     $pdf->SetY($y + $rowH_A);
 }
+};
 
-$pageH = $refreshPageH_A();
-if ($pdf->GetY() + $sigBlockH_A > $pageH - $marginBottom_A) {
-    $pdf->AddPage('L', 'A4');
-    $applyDefaultPageSetup();
-    $pdf->SetAutoPageBreak(FALSE);
-    $drawAllegatoAPageHeader(true);
-    $pageH = $refreshPageH_A();
-}
-
-$pageH = $refreshPageH_A();
-$sigY_A = $pageH - $marginBottom_A - $sigBlockH_A;
-$sigPageA = method_exists($pdf, 'getPage') ? (int)$pdf->getPage() : 0;
-$halfW = $availableW / 2.0;
-
-$pdf->SetFont('Arial', 'B', 10);
-$pdf->SetY($sigY_A);
-$pdf->SetX($marginL_A);
-$pdf->Cell($halfW, 6, 'IL COMMITTENTE', 0, 0, 'C');
-$pdf->Cell($halfW, 6, 'IL VETTORE', 0, 1, 'C');
-
-$pdf->SetFont('Arial', '', 9);
-$pdf->Cell($halfW, 6, 'Aut.ti Pigliacelli S.p.A.', 0, 0, 'C');
-$pdf->Cell($halfW, 6, '', 0, 1, 'C');
-
-$pdf->SetFont('Arial', '', 9);
-$pdf->Cell($halfW, 8, (string)$firma_committente, 0, 0, 'C');
-$pdf->Cell($halfW, 8, (string)$firma_vettore, 0, 1, 'C');
-
-$easygnSignPush('committente', $sigPageA, $marginL_A, $sigY_A + 14, $halfW - 4, 10);
-$easygnSignPush('vettore', $sigPageA, $marginL_A + $halfW, $sigY_A + 14, $halfW - 4, 10);
-
+$htmlInAttesaTabella = '';
+$drawAllegatoAutisti = function () use (
+    $pdf, $applyDefaultPageSetup, $subvector, $formatDbDate, $nome_vettore, $piva, $easygnSignPush,
+    &$htmlInAttesaTabella
+) {
 // --- ALLEGATO B (AUTISTI E VEICOLI) - landscape, paginazione multi-pagina ---
+$PT_TO_MM = 0.3527777778;
+$marginL_A = 15;
+$marginR_A = 15;
+$marginTop_A = 20;
+$marginBottom_A = 10;
+$cellBorder = 0.25;
 $pdf->AddPage('L', 'A4');
 $applyDefaultPageSetup();
+$pageW = 297;
+$pageH = 210;
+if (method_exists($pdf, 'getPageWidth')) {
+    $pageW = (float)$pdf->getPageWidth();
+}
+if (method_exists($pdf, 'getPageHeight')) {
+    $pageH = (float)$pdf->getPageHeight();
+}
+$availableW = $pageW - $marginL_A - $marginR_A;
+if ($availableW <= 0) {
+    $availableW = 280;
+}
 
 // Righe Allegato B: autisti + mezzi (subvettori_mezzi, collegamento facoltativo).
 $allegatoBCat = function ($value) {
@@ -1401,7 +1384,11 @@ $refreshPageH_B = function () use ($pdf) {
 $drawAllegatoBPageHeader = function ($continuation) use (
     $pdf, $marginL_A, $marginTop_A, $availableW, $nome_vettore, $piva
 ) {
-    $pdf->SetXY($marginL_A, $marginTop_A);
+    if ($continuation || $pdf->GetY() < $marginTop_A) {
+        $pdf->SetXY($marginL_A, $marginTop_A);
+    } else {
+        $pdf->SetX($marginL_A);
+    }
     $pdf->SetFont('Arial', '', 8.5);
     $pdf->Cell($availableW, 5, 'Rev 1 del 13/10/2021', 0, 1, 'R');
     $pdf->SetFont('Arial', 'B', 12);
@@ -1473,7 +1460,8 @@ $drawAllegatoBTableHeader = function () use (
 
 $startAllegatoBPage = function ($continuation) use (
     $pdf, $marginL_A, $marginTop_A, $marginR_A, $applyDefaultPageSetup,
-    $drawAllegatoBPageHeader, $drawAllegatoBTableHeader
+    $drawAllegatoBPageHeader, $drawAllegatoBTableHeader, &$htmlInAttesaTabella,
+    $headerH, $rowMinH_B
 ) {
     if ($continuation) {
         $pdf->AddPage('L', 'A4');
@@ -1481,6 +1469,29 @@ $startAllegatoBPage = function ($continuation) use (
     }
     $pdf->SetMargins($marginL_A, $marginTop_A, $marginR_A);
     $pdf->SetAutoPageBreak(FALSE);
+    if (!$continuation && trim($htmlInAttesaTabella) !== '') {
+        $pdf->SetXY($marginL_A, $marginTop_A);
+        $pdf->SetFont('Arial', '', 10);
+        if (method_exists($pdf, 'setCellHeightRatio')) {
+            $pdf->setCellHeightRatio(1.15);
+        }
+        $bloccoAttesa = '<div style="font-family:Arial,Helvetica,sans-serif;font-size:10pt;">'
+            . $htmlInAttesaTabella
+            . '</div>';
+        if (method_exists($pdf, 'writeHTML')) {
+            $pdf->writeHTML($bloccoAttesa, true, false, true, false, '');
+        }
+        $htmlInAttesaTabella = '';
+        $pdf->SetAutoPageBreak(FALSE);
+        $pageHOra = method_exists($pdf, 'getPageHeight') ? (float)$pdf->getPageHeight() : 210.0;
+        $serveTabellaB = 18 + (float)$headerH + (float)$rowMinH_B + 8;
+        if (($pageHOra - $pdf->GetY()) < $serveTabellaB) {
+            $pdf->AddPage('L', 'A4');
+            $applyDefaultPageSetup();
+            $pdf->SetMargins($marginL_A, $marginTop_A, $marginR_A);
+            $pdf->SetAutoPageBreak(FALSE);
+        }
+    }
     $drawAllegatoBPageHeader($continuation);
     $drawAllegatoBTableHeader();
 };
@@ -1558,6 +1569,159 @@ $sigPageB = method_exists($pdf, 'getNumPages') ? (int)$pdf->getNumPages() : 0;
 $pageH = $refreshPageH_B();
 $sigY_B = $pageH - $marginBottom_A - 12;
 $easygnSignPush('vettore', $sigPageB, 196, $sigY_B, 75.01, 12.51);
+};
+
+$writeQuadroHtmlAfter = function ($html, $primaDiTabella) use (
+    $pdf, $applyDefaultPageSetup, $DEFAULT_MARGIN_B, &$htmlInAttesaTabella
+) {
+    $html = trim((string)$html);
+    if ($html === '' || trim(strip_tags($html)) === '') {
+        return;
+    }
+    $conAcapo = preg_replace('/<br\s*\/?>/i', "\n", $html);
+    $conAcapo = preg_replace('/<\/p>/i', "\n", $conAcapo);
+    $plain = trim(html_entity_decode(strip_tags($conAcapo), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+    $righe = preg_split('/\R/u', $plain);
+    $nRighe = is_array($righe) ? count($righe) : 1;
+    if ($nRighe < 1) {
+        $nRighe = 1;
+    }
+    $serveMm = ($nRighe * 6) + 8;
+    $pageH = method_exists($pdf, 'getPageHeight') ? (float)$pdf->getPageHeight() : 297.0;
+    $restiMm = $pageH - $pdf->GetY() - 12;
+    if ($primaDiTabella && $restiMm < $serveMm) {
+        $htmlInAttesaTabella .= $html;
+        return;
+    }
+    $pageW = method_exists($pdf, 'getPageWidth') ? (float)$pdf->getPageWidth() : 210.0;
+    $orient = ($pageW > $pageH) ? 'L' : 'P';
+    $left = 15.0;
+    if (method_exists($pdf, 'getMargins')) {
+        $margins = $pdf->getMargins();
+        if (isset($margins['left'])) {
+            $left = (float)$margins['left'];
+        }
+    }
+    if ($pdf->GetY() > $pageH - 28.0) {
+        $pdf->AddPage($orient, 'A4');
+        $applyDefaultPageSetup();
+    } else {
+        $pdf->SetY($pdf->GetY() + 4);
+    }
+    $pdf->SetX($left);
+    $pdf->SetFont('Arial', '', 10);
+    if (method_exists($pdf, 'setCellHeightRatio')) {
+        $pdf->setCellHeightRatio(1.15);
+    }
+    if (method_exists($pdf, 'setCellPaddings')) {
+        $pdf->setCellPaddings(0.6, 0.4, 0.6, 0.4);
+    }
+    $pdf->SetAutoPageBreak(false);
+    $html = '<div style="font-family:Arial,Helvetica,sans-serif;font-size:10pt;">'
+        . $html
+        . '</div>';
+    if (method_exists($pdf, 'writeHTML')) {
+        $pdf->writeHTML($html, true, false, true, false, '');
+    }
+    $pdf->SetAutoPageBreak(true, (float)$DEFAULT_MARGIN_B);
+    if (method_exists($pdf, 'setCellHeightRatio')) {
+        $pdf->setCellHeightRatio(1.18);
+    }
+    if (method_exists($pdf, 'setCellPaddings')) {
+        $pdf->setCellPaddings(1.2, 1.0, 1.2, 1.0);
+    }
+};
+
+$eFirmaBlocco = function ($html) {
+    $testo = trim(html_entity_decode(strip_tags((string)$html), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+    $testo = preg_replace('/\s+/u', ' ', $testo);
+    return (
+        stripos($testo, 'COMMITTENTE') !== false
+        || preg_match('/_{5,}/', $testo) === 1
+        || preg_match('/^Veroli,/iu', $testo) === 1
+    );
+};
+$seenTratte = false;
+$seenAutisti = false;
+if (is_array($quadroSteps)) {
+    $nPassi = count($quadroSteps);
+    for ($passo = 0; $passo < $nPassi; $passo++) {
+        $quadroStep = $quadroSteps[$passo];
+        $op = isset($quadroStep['op']) ? (string)$quadroStep['op'] : '';
+        $opDopo = '';
+        if ($passo + 1 < $nPassi && isset($quadroSteps[$passo + 1]['op'])) {
+            $opDopo = (string)$quadroSteps[$passo + 1]['op'];
+        }
+        if ($op === 'html') {
+            $pezzoHtml = isset($quadroStep['html']) ? trim((string)$quadroStep['html']) : '';
+            $primaDiTabella = ($opDopo === 'tratte' || $opDopo === 'autisti');
+            // Tra due tabelle: le firme (COMMITTENTE) restano sotto la tabella già disegnata.
+            // Solo un testo che non è una firma va in cima alla tabella successiva.
+            if ($primaDiTabella && ($seenTratte || $seenAutisti) && $pezzoHtml !== '') {
+                // {{tabella_autisti}} può stare dentro lo stesso <p> del testo.
+                $pezzoHtml = trim(preg_replace('/^(?:\s*<\/(?:p|div)>)+/i', '', $pezzoHtml));
+                $restoSotto = $pezzoHtml;
+                $bloccoSopra = '';
+                if (preg_match('/^(.*<\/(?:p|div|table)>)(.*)$/isu', $pezzoHtml, $codaAperta)) {
+                    $codaTesto = trim(html_entity_decode(strip_tags($codaAperta[2]), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+                    $codaTesto = preg_replace('/\s+/u', ' ', $codaTesto);
+                    if ($codaTesto !== '') {
+                        $restoSotto = trim($codaAperta[1]);
+                        $bloccoSopra = trim($codaAperta[2]);
+                    }
+                }
+                if ($bloccoSopra === '' && preg_match(
+                    '/^(.*)(<(?:p|div|table)\b[^>]*>.*<\/(?:p|div|table)>)\s*$/isu',
+                    $pezzoHtml,
+                    $spezzaBlocco
+                )) {
+                    $candidatoSopra = trim($spezzaBlocco[2]);
+                    if ($eFirmaBlocco($candidatoSopra)) {
+                        $restoSotto = $pezzoHtml;
+                        $bloccoSopra = '';
+                    } else {
+                        $restoSotto = trim($spezzaBlocco[1]);
+                        $bloccoSopra = $candidatoSopra;
+                        if (trim(strip_tags($restoSotto)) === '') {
+                            $bloccoSopra = $pezzoHtml;
+                            $restoSotto = '';
+                        }
+                    }
+                } elseif ($bloccoSopra === '') {
+                    if ($eFirmaBlocco($pezzoHtml)) {
+                        $restoSotto = $pezzoHtml;
+                        $bloccoSopra = '';
+                    } else {
+                        $bloccoSopra = $pezzoHtml;
+                        $restoSotto = '';
+                    }
+                }
+                if ($bloccoSopra !== '' && $eFirmaBlocco($bloccoSopra)) {
+                    $restoSotto = trim($restoSotto . $bloccoSopra);
+                    $bloccoSopra = '';
+                }
+                if ($restoSotto !== '') {
+                    $writeQuadroHtmlAfter($restoSotto, false);
+                }
+                $htmlInAttesaTabella .= $bloccoSopra;
+            } else {
+                $writeQuadroHtmlAfter($pezzoHtml, $primaDiTabella);
+            }
+        } elseif ($op === 'tratte' && !$seenTratte) {
+            $drawAllegatoTratte();
+            $seenTratte = true;
+        } elseif ($op === 'autisti' && !$seenAutisti) {
+            $drawAllegatoAutisti();
+            $seenAutisti = true;
+        }
+    }
+}
+if (!$seenTratte) {
+    $drawAllegatoTratte();
+}
+if (!$seenAutisti) {
+    $drawAllegatoAutisti();
+}
 $contrattiAttachEasygnSignMeta($pdf, $easygnSignVisuals);
 
 // --- Output: anteprima browser (default) oppure salvataggio per campo Document filename ---

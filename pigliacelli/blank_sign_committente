@@ -19,19 +19,48 @@ if ($contrattoId <= 0) {
 }
 
 sc_lookup(rsBlankFirma, "
-    SELECT stato_contratto_id, easygn_sign_link
+    SELECT stato_contratto_id, easygn_sign_link, COALESCE(tipo_contratto_id, 1)
     FROM contratti
     WHERE id = " . (int)$contrattoId . "
     LIMIT 1
 ", 'pigliacelli');
 
-if (empty({rsBlankFirma[0][0]})) {
+$statoRaw = {rsBlankFirma[0][0]};
+$statoBlank = ($statoRaw === null || $statoRaw === '') ? 0 : (int)$statoRaw;
+$tipoBlank = isset({rsBlankFirma[0][2]}) ? (int){rsBlankFirma[0][2]} : 0;
+if ($statoBlank <= 0) {
     sc_error_message('Contratto non trovato.');
     return;
 }
 
-if ((int){rsBlankFirma[0][0]} !== 5) {
+if ($statoBlank !== 5) {
     sc_error_message('La firma del committente è disponibile solo quando il contratto è in attesa della sua firma.');
+    return;
+}
+
+$loginBlank = trim((string)[usr_login]);
+$loginBlankSql = str_replace("'", "''", $loginBlank);
+$ambitoBlank = '';
+if ($loginBlankSql !== '') {
+    sc_lookup(rsAmbitoBlank, "
+        SELECT LOWER(TRIM(COALESCE(NULLIF(u.committente_firma_ambito, ''), 'tutti')))
+        FROM sec_users u
+        INNER JOIN sec_users_groups g ON g.login = u.login AND g.group_id = 5
+        WHERE u.login = '" . $loginBlankSql . "'
+          AND u.active = 'Y'
+        LIMIT 1
+    ", 'pigliacelli');
+    if (isset({rsAmbitoBlank[0][0]})) {
+        $ambitoBlank = trim((string){rsAmbitoBlank[0][0]});
+    }
+}
+$appendiceBlank = ($tipoBlank === 2 || $tipoBlank === 3);
+if ($ambitoBlank === 'appendici' && !$appendiceBlank) {
+    sc_error_message('Questo profilo può firmare solo le appendici.');
+    return;
+}
+if ($ambitoBlank === 'quadro' && $appendiceBlank) {
+    sc_error_message('Questo profilo può firmare solo il contratto quadro.');
     return;
 }
 

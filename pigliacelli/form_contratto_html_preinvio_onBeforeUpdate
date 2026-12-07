@@ -10,4 +10,4 @@
  */
 
 sc_exec_sql('COMMIT');
-sc_exec_sql('COMMIT', 'pigliacelli');
+ 

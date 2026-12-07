@@ -78,3 +78,28 @@ if ($tplId > 0 && isset($this->Db) && is_object($this->Db)) {
     }
 }
 $_SESSION['tpl_html_changed_' . (int)$tplId] = $tplHtmlChanged;
+
+$tipoTpl = isset({tipo_contratto_id}) ? (int){tipo_contratto_id} : 1;
+if ($tipoTpl !== 2 && $tipoTpl !== 3) {
+    $tipoTpl = 1;
+}
+$phMark = function ($name) {
+    return chr(123) . chr(123) . (string)$name . chr(125) . chr(125);
+};
+$hasMark = function ($html, $name) {
+    return preg_match('/\{\{\s*' . preg_quote((string)$name, '/') . '\s*\}\}/u', (string)$html) === 1;
+};
+$missing = array();
+if (!$hasMark($html, 'tabella_tratte')) {
+    $missing[] = $phMark('tabella_tratte');
+}
+if ($tipoTpl === 1 && !$hasMark($html, 'tabella_autisti')) {
+    $missing[] = $phMark('tabella_autisti');
+}
+if ($missing) {
+    sc_alert(
+        'Attenzione: nel testo manca ' . implode(' e ', $missing)
+        . '. La tabella corrispondente finisce in fondo al PDF. '
+        . 'Inserisci il segnaposto nel punto in cui deve comparire.'
+    );
+}

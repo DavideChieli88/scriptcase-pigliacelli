@@ -1,0 +1,61 @@
+/**
+ * grid_documenti → Action Bar view_doc (PHP)
+ *
+ * Label: Posiziona firme.
+ * Solo modalita=firma, PDF presente, non ancora firmato, stato diverso da 8.
+ * Apre blank_posiziona_firme_pdf e al termine torna su questa griglia.
+ */
+
+$docId = (int){id};
+
+if ($docId <= 0) {
+    sc_error_message('Documento non valido.');
+    return;
+}
+
+sc_lookup(rsGridDocFirme, "
+    SELECT
+        LOWER(TRIM(COALESCE(modalita, ''))),
+        TRIM(COALESCE(file, '')),
+        COALESCE(firmato_il, ''),
+        COALESCE(stato_documento_id, 0)
+    FROM documenti
+    WHERE id = $docId
+    LIMIT 1
+", 'pigliacelli');
+
+if ({rsGridDocFirme} === false || !isset({rsGridDocFirme[0][0]})) {
+    sc_error_message('Documento non trovato.');
+    return;
+}
+
+$mod = trim((string){rsGridDocFirme[0][0]});
+$file = trim((string){rsGridDocFirme[0][1]});
+$firmatoIl = trim((string){rsGridDocFirme[0][2]});
+$statoId = (int){rsGridDocFirme[0][3]};
+$firmato = (
+    $firmatoIl !== ''
+    && strcasecmp($firmatoIl, 'null') !== 0
+    && strpos($firmatoIl, '0000-00-00') !== 0
+);
+
+if ($mod !== 'firma') {
+    sc_error_message('Il posizionamento firme vale solo per modalita = firma.');
+    return;
+}
+if ($file === '') {
+    sc_error_message('Carica il PDF prima di posizionare le firme.');
+    return;
+}
+if ($firmato || $statoId === 7) {
+    sc_error_message('Documento già firmato. Usa Documento firmato per scaricare il PDF.');
+    return;
+}
+if ($statoId === 8) {
+    sc_error_message('Firma rifiutata. Il documento non si rimette in firma.');
+    return;
+}
+
+$returnApp = 'grid_documenti';
+sc_commit_trans('pigliacelli');
+sc_redir('blank_posiziona_firme_pdf', documentoId=$docId; return_app=$returnApp);

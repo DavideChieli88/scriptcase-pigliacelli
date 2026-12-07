@@ -1,0 +1,36 @@
+/**
+ * grid_documenti_by_subvettore_id → onRecord
+ *
+ * Stessa regola di grid_documenti. I pulsanti devono chiamarsi così
+ * (Action Bar di riga, Ajax o PHP non cambia lo show/hide):
+ *   download_file — PDF originale. Nascosto se Firmato.
+ *   view_doc      — Posiziona firme: modalita firma, PDF presente, non firmato, stato ≠ 8
+ *   btn_firmato   — solo se Firmato → easygn_download_file
+ *
+ * SQL (anche colonne nascoste): modalita, file, firmato_il, stato_documento_id.
+ * Macro: niente spazi nelle graffe. Ogni {campo} una sola volta.
+ */
+
+$mod = strtolower(trim((string){modalita}));
+$file = trim((string){file});
+$firmatoIl = trim((string){firmato_il});
+$statoRaw = trim((string){stato_documento_id});
+$statoId = (int)$statoRaw;
+
+$hasFile = ($file !== '');
+$firmatoIlOk = (
+    $firmatoIl !== ''
+    && strcasecmp($firmatoIl, 'null') !== 0
+    && strpos($firmatoIl, '0000-00-00') !== 0
+);
+$eFirmato = ($firmatoIlOk || $statoId === 7 || strcasecmp($statoRaw, 'Firmato') === 0);
+
+sc_actionbar_hide('view_doc');
+sc_actionbar_hide('btn_firmato');
+
+if ($mod === 'firma' && $eFirmato) {
+    sc_actionbar_hide('download_file');
+    sc_actionbar_show('btn_firmato');
+} elseif ($mod === 'firma' && $hasFile && $statoId !== 8 && strcasecmp($statoRaw, 'Firma rifiutata') !== 0) {
+    sc_actionbar_show('view_doc');
+}

@@ -173,6 +173,7 @@ $fileRel = '';
 $existingJson = '';
 $easygnFileId = '';
 $templateHtml = '';
+$templateTipo = 1;
 
 if ($targetId <= 0 && $mode !== 'ui') {
     if ($mode === 'save') {
@@ -238,7 +239,7 @@ if ($targetId > 0) {
         $fileRel = 'preview';
         if (isset($this->Db) && is_object($this->Db)) {
             $rsBpfTplBody = $this->Db->Execute("
-                SELECT html_body, COALESCE(sign_boxes_json, '')
+                SELECT html_body, COALESCE(sign_boxes_json, ''), COALESCE(tipo_contratto_id, 1)
                 FROM contratti_template
                 WHERE id = " . (int)$targetId . "
                 LIMIT 1
@@ -253,6 +254,11 @@ if ($targetId > 0) {
                     $existingJson = trim((string)$rsBpfTplBody->fields[1]);
                 } elseif (isset($rsBpfTplBody->fields['sign_boxes_json'])) {
                     $existingJson = trim((string)$rsBpfTplBody->fields['sign_boxes_json']);
+                }
+                if (isset($rsBpfTplBody->fields[2])) {
+                    $templateTipo = (int)$rsBpfTplBody->fields[2];
+                } elseif (isset($rsBpfTplBody->fields['tipo_contratto_id'])) {
+                    $templateTipo = (int)$rsBpfTplBody->fields['tipo_contratto_id'];
                 }
                 $rsBpfTplBody->Close();
             }
@@ -408,6 +414,7 @@ if ($mode === 'pdf' && $target === 'template') {
         'rapp_luogo_nascita' => 'Roma',
         'rapp_prov_nascita' => 'RM',
         'rapp_data_nascita' => '01/01/1980',
+        'appendice_numero' => '1',
     );
     foreach ($samples as $phName => $phVal) {
         $htmlPrev = str_replace($phOpen . $phName . $phClose, $phVal, $htmlPrev);
@@ -418,22 +425,94 @@ if ($mode === 'pdf' && $target === 'template') {
         );
     }
 
-    // Stessa densita' di nuovo_contratto_vettore (snapshot): senza questo
-    // l'anteprima resta ~22 pag e il PDF contratto, compattato, ne ha di meno.
     $htmlPrev = preg_replace('/<!--\[if.*?<!\[endif\]-->/is', '', $htmlPrev);
     $htmlPrev = preg_replace('/<script\b[^>]*>.*?<\/script>/is', '', $htmlPrev);
     $htmlPrev = preg_replace('/page-break-[a-z]+\s*:\s*[^;]+;?/i', '', $htmlPrev);
     $htmlPrev = preg_replace('/mso-[a-z-]+:[^;]+;?/i', '', $htmlPrev);
     $htmlPrev = str_replace("\xc2\xa0", '&nbsp;', $htmlPrev);
-    $htmlPrev = preg_replace('/line-height\s*:\s*[^;]+;?/i', 'line-height:1.0;', $htmlPrev);
-    $htmlPrev = preg_replace('/margin\s*:\s*[^;]+;?/i', 'margin:0 0 1pt 0;', $htmlPrev);
-    $htmlPrev = preg_replace('/margin-(top|bottom)\s*:\s*[^;]+;?/i', '', $htmlPrev);
-    $htmlPrev = preg_replace('/padding\s*:\s*[^;]+;?/i', 'padding:0;', $htmlPrev);
-    $htmlPrev = preg_replace('/font-size\s*:\s*1[12]pt;?/i', 'font-size:10pt;', $htmlPrev);
-    $htmlPrev = preg_replace('/<p[^>]*>\s*(?:&nbsp;|\xc2\xa0|\s|<br\s*\/?>)*\s*<\/p>/iu', '', $htmlPrev);
-    $htmlPrev = preg_replace('/(<br\s*\/?>\s*){2,}/i', '<br />', $htmlPrev);
-    $htmlPrev = '<div style="font-family:Arial,Helvetica,sans-serif;font-size:9.5pt;line-height:1.0;text-align:justify;">'
-        . $htmlPrev
+
+    // I token tabella non sono testo: nell'anteprima diventano le griglie vuote.
+    // Senza token le griglie restano in coda, come prima.
+    $markerTratte = chr(123) . chr(123) . 'tabella_tratte' . chr(125) . chr(125);
+    $markerAutisti = chr(123) . chr(123) . 'tabella_autisti' . chr(125) . chr(125);
+    $htmlPrev = str_ireplace(
+        array(
+            '&#123;&#123;tabella_tratte&#125;&#125;',
+            '&#123;&#123;tabella_autisti&#125;&#125;',
+        ),
+        array($markerTratte, $markerAutisti),
+        $htmlPrev
+    );
+    $htmlPrev = preg_replace('/\{\{\s*tabella_tratte\s*\}\}/u', $markerTratte, $htmlPrev);
+    $htmlPrev = preg_replace('/\{\{\s*tabella_autisti\s*\}\}/u', $markerAutisti, $htmlPrev);
+    $previewSteps = null;
+    $htmlMain = $htmlPrev;
+    $posMarks = array();
+    $posTratte = strpos($htmlPrev, $markerTratte);
+    $posAutisti = strpos($htmlPrev, $markerAutisti);
+    if ($posTratte !== false) {
+        $posMarks[$posTratte] = array('op' => 'tratte', 'len' => strlen($markerTratte));
+    }
+    if ($posAutisti !== false) {
+        $posMarks[$posAutisti] = array('op' => 'autisti', 'len' => strlen($markerAutisti));
+    }
+    if ($posMarks) {
+        ksort($posMarks);
+        $steps = array();
+        $cursor = 0;
+        $isFirst = true;
+        foreach ($posMarks as $pos => $meta) {
+            $chunk = str_replace(
+                array($markerTratte, $markerAutisti),
+                '',
+                substr($htmlPrev, $cursor, $pos - $cursor)
+            );
+            if ($isFirst) {
+                $htmlMain = $chunk;
+                $isFirst = false;
+            } else {
+                $steps[] = array('op' => 'html', 'html' => $chunk);
+            }
+            $steps[] = array('op' => $meta['op']);
+            $cursor = $pos + (int)$meta['len'];
+        }
+        $steps[] = array(
+            'op' => 'html',
+            'html' => str_replace(
+                array($markerTratte, $markerAutisti),
+                '',
+                substr($htmlPrev, $cursor)
+            ),
+        );
+        $previewSteps = $steps;
+    }
+    $previewSopraTratte = '';
+    if ($posMarks) {
+        $corpoPrima = preg_replace('/<p\b[^>]*>\s*$/i', '', $htmlMain);
+        if (preg_match('/^(.*)(<(?:p|div)\b[^>]*>.*<\/(?:p|div)>)\s*$/isu', trim($corpoPrima), $bloccoPrima)) {
+            $ultimoPrima = trim($bloccoPrima[2]);
+            $testoPrima = trim(html_entity_decode(strip_tags($ultimoPrima), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+            $testoPrima = preg_replace('/\s+/u', ' ', $testoPrima);
+            $eFirmaCorpo = (
+                stripos($testoPrima, 'COMMITTENTE') !== false
+                || preg_match('/_{5,}/', $testoPrima) === 1
+                || preg_match('/^Veroli,/iu', $testoPrima) === 1
+            );
+            if ($testoPrima !== '' && !$eFirmaCorpo && strlen($testoPrima) <= 4000) {
+                $previewSopraTratte = $ultimoPrima;
+                $htmlMain = trim($bloccoPrima[1]);
+            }
+        }
+    }
+    $htmlMain = preg_replace('/line-height\s*:\s*[^;]+;?/i', 'line-height:1.0;', $htmlMain);
+    $htmlMain = preg_replace('/margin\s*:\s*[^;]+;?/i', 'margin:0 0 1pt 0;', $htmlMain);
+    $htmlMain = preg_replace('/margin-(top|bottom)\s*:\s*[^;]+;?/i', '', $htmlMain);
+    $htmlMain = preg_replace('/padding\s*:\s*[^;]+;?/i', 'padding:0;', $htmlMain);
+    $htmlMain = preg_replace('/font-size\s*:\s*1[12]pt;?/i', 'font-size:10pt;', $htmlMain);
+    $htmlMain = preg_replace('/<p[^>]*>\s*(?:&nbsp;|\xc2\xa0|\s|<br\s*\/?>)*\s*<\/p>/iu', '', $htmlMain);
+    $htmlMain = preg_replace('/(<br\s*\/?>\s*){2,}/i', '<br />', $htmlMain);
+    $htmlMain = '<div style="font-family:Arial,Helvetica,sans-serif;font-size:9.5pt;line-height:1.0;text-align:justify;">'
+        . $htmlMain
         . '</div>';
 
     $tcpdfOk = class_exists('TCPDF', false);
@@ -472,6 +551,109 @@ if ($mode === 'pdf' && $target === 'template') {
             : 'TCPDF non disponibile in questa blank: impossibile generare l\'anteprima del template.';
         exit;
     }
+
+    // Appendice (tipo 2 e 3): come variazione_contratto.
+    // Testo del template, tabella tratte, firme in calce. Niente riquadro data certa del quadro.
+    if ($templateTipo === 2 || $templateTipo === 3) {
+        $marginL = 15.0;
+        $marginR = 15.0;
+        $marginT = 20.0;
+        $marginB = 10.0;
+        $sigBlockH = 52.0;
+        $contentX = $marginL;
+        $ptToMm = 0.3527777778;
+        $pdfPrev = new TCPDF('L', 'mm', 'A4', true, 'UTF-8', false);
+        $pdfPrev->setPrintHeader(false);
+        $pdfPrev->setPrintFooter(false);
+        $pdfPrev->SetMargins($marginL, $marginT, $marginR);
+        $pdfPrev->SetAutoPageBreak(true, $marginB);
+        $pdfPrev->AddPage();
+        $pageW = method_exists($pdfPrev, 'getPageWidth') ? (float)$pdfPrev->getPageWidth() : 297.0;
+        if ($pageW < 250) {
+            $pageW = 297.0;
+        }
+        $tableW = $pageW - $marginL - $marginR;
+        $colPt = array(1300, 1500, 1250, 1350, 1000, 740, 640, 700, 610, 610);
+        $colScale = $tableW / (array_sum($colPt) * $ptToMm);
+        $colW = array();
+        foreach ($colPt as $pt) {
+            $colW[] = ($pt * $ptToMm) * $colScale;
+        }
+        $appHeaders = array(
+            'CARICO', 'SCARICO', 'CARICATORE', 'PROPRIETARIO', 'MERCE',
+            'TARIFFA', 'EXTRA', 'TOTALE', "SOSTA\nCARICO", "SOSTA\nSCARICO",
+        );
+        $appBreakB = $marginB;
+        $pdfPrev->SetAutoPageBreak(true, $appBreakB);
+        $writeAppHtml = function ($html) use ($pdfPrev, $contentX, $appBreakB) {
+            $html = trim((string)$html);
+            if ($html === '' || trim(strip_tags($html)) === '') {
+                return;
+            }
+            $pdfPrev->SetFont('helvetica', '', 10);
+            $pdfPrev->SetAutoPageBreak(true, $appBreakB);
+            $pdfPrev->SetX($contentX);
+            if (strpos($html, '<div') !== 0) {
+                $html = '<div style="font-family:Arial,Helvetica,sans-serif;font-size:10.5pt;line-height:1.15;">'
+                    . $html
+                    . '</div>';
+            }
+            $pdfPrev->writeHTML($html, true, false, true, false, '');
+            $pdfPrev->SetAutoPageBreak(false, 0);
+        };
+        $drawAppTable = function () use ($pdfPrev, $contentX, $colW, $appHeaders) {
+            $hHeader = 16.0;
+            $hRow = 10.0;
+            $tableY = $pdfPrev->GetY() + 2;
+            $pdfPrev->SetLineWidth(0.25);
+            $pdfPrev->SetFont('helvetica', 'B', 8);
+            $x = $contentX;
+            for ($i = 0; $i < count($appHeaders); $i++) {
+                $pdfPrev->Rect($x, $tableY, $colW[$i], $hHeader, 'D');
+                $pdfPrev->SetXY($x + 0.8, $tableY + 1.7);
+                $pdfPrev->MultiCell($colW[$i] - 1.6, 3.3, $appHeaders[$i], 0, 'C', false);
+                $x += $colW[$i];
+            }
+            $yRow = $tableY + $hHeader;
+            $x = $contentX;
+            for ($i = 0; $i < count($appHeaders); $i++) {
+                $pdfPrev->Rect($x, $yRow, $colW[$i], $hRow, 'D');
+                $x += $colW[$i];
+            }
+            $pdfPrev->SetY($yRow + $hRow);
+        };
+        $pdfPrev->SetXY($contentX, $marginT);
+        $writeAppHtml($htmlMain);
+        $seenTratte = false;
+        if (is_array($previewSteps)) {
+            foreach ($previewSteps as $previewStep) {
+                $op = isset($previewStep['op']) ? (string)$previewStep['op'] : '';
+                if ($op === 'html') {
+                    $writeAppHtml(isset($previewStep['html']) ? (string)$previewStep['html'] : '');
+                } elseif ($op === 'tratte' && !$seenTratte) {
+                    $drawAppTable();
+                    $seenTratte = true;
+                }
+            }
+        }
+        if (!$seenTratte) {
+            $drawAppTable();
+        }
+        $binPrev = $pdfPrev->Output('template_firme.pdf', 'S');
+        if (!is_string($binPrev) || strncmp($binPrev, '%PDF', 4) !== 0) {
+            http_response_code(500);
+            header('Content-Type: text/plain; charset=UTF-8');
+            echo 'Anteprima PDF del template non generata.';
+            exit;
+        }
+        header('Content-Type: application/pdf');
+        header('Content-Length: ' . (string)strlen($binPrev));
+        header('Content-Disposition: inline; filename="template_' . (int)$targetId . '.pdf"');
+        header('Cache-Control: private, max-age=60');
+        echo $binPrev;
+        exit;
+    }
+
     $pdfPrev = new TCPDF('P', 'mm', 'A4', true, 'UTF-8', false);
     $pdfPrev->setPrintHeader(false);
     $pdfPrev->setPrintFooter(false);
@@ -534,9 +716,16 @@ if ($mode === 'pdf' && $target === 'template') {
     $pdfPrev->Ln(2.6);
 
     $pdfPrev->SetFont('helvetica', '', 9.5);
-    $pdfPrev->writeHTML($htmlPrev, true, false, true, false, '');
+    if (method_exists($pdfPrev, 'setCellHeightRatio')) {
+        $pdfPrev->setCellHeightRatio(0.96);
+    }
+    $pdfPrev->writeHTML($htmlMain, true, false, true, false, '');
 
-    // Allegati A e B: sola griglia, senza righe dati.
+    // Allegati A e B: sola griglia, senza righe dati. Nel punto del token se c'e', altrimenti in coda.
+    if (!isset($previewSopraTratte)) {
+        $previewSopraTratte = '';
+    }
+    $drawPreviewAllegatoA = function () use ($pdfPrev, $previewSopraTratte) {
     $ptToMm = 0.3527777778;
     $marginL_A = 15.0;
     $marginR_A = 15.0;
@@ -554,6 +743,23 @@ if ($mode === 'pdf' && $target === 'template') {
         $availableW = 267.0;
     }
     $pdfPrev->SetXY($marginL_A, $marginTop_A);
+    $introA = trim((string)$previewSopraTratte);
+    if ($introA !== '') {
+        $pdfPrev->SetFont('helvetica', '', 10);
+        if (method_exists($pdfPrev, 'setCellHeightRatio')) {
+            $pdfPrev->setCellHeightRatio(1.15);
+        }
+        $pdfPrev->writeHTML(
+            '<div style="font-family:Arial,Helvetica,sans-serif;font-size:10pt;">' . $introA . '</div>',
+            true,
+            false,
+            true,
+            false,
+            ''
+        );
+        $pdfPrev->SetAutoPageBreak(false);
+        $pdfPrev->SetX($marginL_A);
+    }
     $pdfPrev->SetFont('helvetica', 'B', 11);
     $pdfPrev->Cell($availableW, 6, 'ALLEGATO "A"', 0, 1, 'L');
     $pdfPrev->SetFont('helvetica', '', 8.5);
@@ -600,21 +806,17 @@ if ($mode === 'pdf' && $target === 'template') {
         $pdfPrev->Rect($x, $y, (float)$aW[$i], $emptyRowH);
         $x += (float)$aW[$i];
     }
-    $pageH = method_exists($pdfPrev, 'getPageHeight') ? (float)$pdfPrev->getPageHeight() : 210.0;
-    $sigBlockH_A = 26.0;
-    $sigY_A = $pageH - $marginBottom_A - $sigBlockH_A;
-    $halfW = $availableW / 2.0;
-    $pdfPrev->SetFont('helvetica', 'B', 10);
-    $pdfPrev->SetY($sigY_A);
-    $pdfPrev->SetX($marginL_A);
-    $pdfPrev->Cell($halfW, 6, 'IL COMMITTENTE', 0, 0, 'C');
-    $pdfPrev->Cell($halfW, 6, 'IL VETTORE', 0, 1, 'C');
-    $pdfPrev->SetFont('helvetica', '', 9);
-    $pdfPrev->Cell($halfW, 6, 'Aut.ti Pigliacelli S.p.A.', 0, 0, 'C');
-    $pdfPrev->Cell($halfW, 6, '', 0, 1, 'C');
-    $pdfPrev->Cell($halfW, 8, '___________________________', 0, 0, 'C');
-    $pdfPrev->Cell($halfW, 8, '___________________________', 0, 1, 'C');
-
+    $pdfPrev->SetY($y + $emptyRowH);
+    };
+    $previewHtmlAttesa = '';
+    $drawPreviewAllegatoB = function () use ($pdfPrev, &$previewHtmlAttesa) {
+    $ptToMm = 0.3527777778;
+    $marginL_A = 15.0;
+    $marginR_A = 15.0;
+    $marginTop_A = 20.0;
+    $emptyRowH = 7.0;
+    $landW = 297.0;
+    $availableW = 267.0;
     $pdfPrev->AddPage('L', 'A4');
     $pdfPrev->SetMargins($marginL_A, $marginTop_A, $marginR_A);
     $pdfPrev->SetAutoPageBreak(false);
@@ -623,6 +825,20 @@ if ($mode === 'pdf' && $target === 'template') {
         $availableW = $landW - $marginL_A - $marginR_A;
     }
     $pdfPrev->SetXY($marginL_A, $marginTop_A);
+    if (trim($previewHtmlAttesa) !== '') {
+        $pdfPrev->SetFont('helvetica', '', 10);
+        $pdfPrev->writeHTML(
+            '<div style="font-family:Arial,Helvetica,sans-serif;font-size:10pt;">' . $previewHtmlAttesa . '</div>',
+            true,
+            false,
+            true,
+            false,
+            ''
+        );
+        $previewHtmlAttesa = '';
+        $pdfPrev->SetAutoPageBreak(false);
+        $pdfPrev->SetX($marginL_A);
+    }
     $pdfPrev->SetFont('helvetica', '', 8.5);
     $pdfPrev->Cell($availableW, 5, 'Rev 1 del 13/10/2021', 0, 1, 'R');
     $pdfPrev->SetFont('helvetica', 'B', 12);
@@ -685,6 +901,132 @@ if ($mode === 'pdf' && $target === 'template') {
     for ($i = 0; $i < count($bW); $i++) {
         $pdfPrev->Rect($x, $y, (float)$bW[$i], $emptyRowH);
         $x += (float)$bW[$i];
+    }
+    };
+    $writePreviewHtmlAfter = function ($html, $primaDiTabella) use ($pdfPrev, &$previewHtmlAttesa) {
+        $html = trim((string)$html);
+        if ($html === '' || trim(strip_tags($html)) === '') {
+            return;
+        }
+        $conAcapo = preg_replace('/<br\s*\/?>/i', "\n", $html);
+        $conAcapo = preg_replace('/<\/p>/i', "\n", $conAcapo);
+        $plain = trim(html_entity_decode(strip_tags($conAcapo), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+        $righe = preg_split('/\R/u', $plain);
+        $nRighe = is_array($righe) ? count($righe) : 1;
+        if ($nRighe < 1) {
+            $nRighe = 1;
+        }
+        $pageH = method_exists($pdfPrev, 'getPageHeight') ? (float)$pdfPrev->getPageHeight() : 297.0;
+        $restiMm = $pageH - $pdfPrev->GetY() - 12;
+        if ($primaDiTabella && $restiMm < (($nRighe * 6) + 8)) {
+            $previewHtmlAttesa .= $html;
+            return;
+        }
+        $pageW = method_exists($pdfPrev, 'getPageWidth') ? (float)$pdfPrev->getPageWidth() : 210.0;
+        $orient = ($pageW > $pageH) ? 'L' : 'P';
+        if ($pdfPrev->GetY() > $pageH - 28.0) {
+            $pdfPrev->AddPage($orient, 'A4');
+            $pdfPrev->SetMargins(15, 20, 15);
+        } else {
+            $pdfPrev->SetY($pdfPrev->GetY() + 4);
+        }
+        $pdfPrev->SetX(15);
+        $pdfPrev->SetAutoPageBreak(false);
+        $pdfPrev->SetFont('helvetica', '', 10);
+        if (method_exists($pdfPrev, 'setCellHeightRatio')) {
+            $pdfPrev->setCellHeightRatio(1.15);
+        }
+        $html = '<div style="font-family:Arial,Helvetica,sans-serif;font-size:10pt;">'
+            . $html
+            . '</div>';
+        $pdfPrev->writeHTML($html, true, false, true, false, '');
+    };
+    $eFirmaBlocco = function ($html) {
+        $testo = trim(html_entity_decode(strip_tags((string)$html), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+        $testo = preg_replace('/\s+/u', ' ', $testo);
+        return (
+            stripos($testo, 'COMMITTENTE') !== false
+            || preg_match('/_{5,}/', $testo) === 1
+            || preg_match('/^Veroli,/iu', $testo) === 1
+        );
+    };
+    $seenTratte = false;
+    $seenAutisti = false;
+    if (is_array($previewSteps)) {
+        $nAnteprima = count($previewSteps);
+        for ($passoAnt = 0; $passoAnt < $nAnteprima; $passoAnt++) {
+            $previewStep = $previewSteps[$passoAnt];
+            $op = isset($previewStep['op']) ? (string)$previewStep['op'] : '';
+            $opDopo = '';
+            if ($passoAnt + 1 < $nAnteprima && isset($previewSteps[$passoAnt + 1]['op'])) {
+                $opDopo = (string)$previewSteps[$passoAnt + 1]['op'];
+            }
+            if ($op === 'html') {
+                $pezzoHtml = isset($previewStep['html']) ? trim((string)$previewStep['html']) : '';
+                $primaDiTabella = ($opDopo === 'tratte' || $opDopo === 'autisti');
+                if ($primaDiTabella && ($seenTratte || $seenAutisti) && $pezzoHtml !== '') {
+                    $pezzoHtml = trim(preg_replace('/^(?:\s*<\/(?:p|div)>)+/i', '', $pezzoHtml));
+                    $restoSotto = $pezzoHtml;
+                    $bloccoSopra = '';
+                    if (preg_match('/^(.*<\/(?:p|div|table)>)(.*)$/isu', $pezzoHtml, $codaAperta)) {
+                        $codaTesto = trim(html_entity_decode(strip_tags($codaAperta[2]), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+                        $codaTesto = preg_replace('/\s+/u', ' ', $codaTesto);
+                        if ($codaTesto !== '') {
+                            $restoSotto = trim($codaAperta[1]);
+                            $bloccoSopra = trim($codaAperta[2]);
+                        }
+                    }
+                    if ($bloccoSopra === '' && preg_match(
+                        '/^(.*)(<(?:p|div|table)\b[^>]*>.*<\/(?:p|div|table)>)\s*$/isu',
+                        $pezzoHtml,
+                        $spezzaBlocco
+                    )) {
+                        $candidatoSopra = trim($spezzaBlocco[2]);
+                        if ($eFirmaBlocco($candidatoSopra)) {
+                            $restoSotto = $pezzoHtml;
+                            $bloccoSopra = '';
+                        } else {
+                            $restoSotto = trim($spezzaBlocco[1]);
+                            $bloccoSopra = $candidatoSopra;
+                            if (trim(strip_tags($restoSotto)) === '') {
+                                $bloccoSopra = $pezzoHtml;
+                                $restoSotto = '';
+                            }
+                        }
+                    } elseif ($bloccoSopra === '') {
+                        if ($eFirmaBlocco($pezzoHtml)) {
+                            $restoSotto = $pezzoHtml;
+                            $bloccoSopra = '';
+                        } else {
+                            $bloccoSopra = $pezzoHtml;
+                            $restoSotto = '';
+                        }
+                    }
+                    if ($bloccoSopra !== '' && $eFirmaBlocco($bloccoSopra)) {
+                        $restoSotto = trim($restoSotto . $bloccoSopra);
+                        $bloccoSopra = '';
+                    }
+                    if ($restoSotto !== '') {
+                        $writePreviewHtmlAfter($restoSotto, false);
+                    }
+                    $previewHtmlAttesa .= $bloccoSopra;
+                } else {
+                    $writePreviewHtmlAfter($pezzoHtml, $primaDiTabella);
+                }
+            } elseif ($op === 'tratte' && !$seenTratte) {
+                $drawPreviewAllegatoA();
+                $seenTratte = true;
+            } elseif ($op === 'autisti' && !$seenAutisti) {
+                $drawPreviewAllegatoB();
+                $seenAutisti = true;
+            }
+        }
+    }
+    if (!$seenTratte) {
+        $drawPreviewAllegatoA();
+    }
+    if (!$seenAutisti) {
+        $drawPreviewAllegatoB();
     }
     $binPrev = $pdfPrev->Output('template_firme.pdf', 'S');
     if (!is_string($binPrev) || strncmp($binPrev, '%PDF', 4) !== 0) {
