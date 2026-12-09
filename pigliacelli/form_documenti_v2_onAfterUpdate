@@ -349,7 +349,9 @@ if ($v2DocId > 0 && ($v2Mod === 'visione' || $v2Mod === 'firma')) {
     sc_log_add('DOCS_V2', "afterUpdate N2 doc=$v2DocId mod=$v2Mod file=[$v2File]");
 
     if ($v2File !== '') {
-        $v2Stato = ($v2Mod === 'firma') ? 5 : 4;
+        $v2Stato = ($v2Mod === 'firma')
+            ? ((strpos($v2Boxes, 'page') !== false) ? 5 : 9)
+            : 4;
         sc_exec_sql("
             UPDATE documenti
             SET stato_documento_id = $v2Stato,
@@ -359,7 +361,7 @@ if ($v2DocId > 0 && ($v2Mod === 'visione' || $v2Mod === 'firma')) {
         ", 'pigliacelli');
     }
     sc_commit_trans('pigliacelli');
-    if ($v2Mod === 'firma' && $v2File !== '' && $v2Boxes === '') {
+    if ($v2Mod === 'firma' && $v2File !== '' && strpos($v2Boxes, 'page') === false) {
         sc_redir('blank_posiziona_firme_pdf', documentoId=$v2DocId; return_app=$v2Return);
     }
     return;

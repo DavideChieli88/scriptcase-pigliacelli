@@ -170,6 +170,9 @@ $existingLinkJson = trim((string){rsEgDoc[0][6]});
 if ($isN2Firma && $docFile === '') {
     $fail('Documento N2 senza PDF caricato');
 }
+if ($isN2Firma && strpos($signBoxesJson, 'page') === false) {
+    $fail('Documento da firmare senza riquadri di firma');
+}
 
 $returnAppEarly = 'grid_documenti_to_sign_wizard';
 if (isset($_GET['return_to']) && trim((string)$_GET['return_to']) !== '') {
@@ -189,7 +192,9 @@ if ($isN2Firma && $returnAppEarly === 'grid_documenti_to_sign_wizard') {
 
 if ($firmatoIl !== '' && $firmatoIl !== '0000-00-00 00:00:00') {
     $log('già firmato → ' . $returnAppEarly);
-    if ($returnAppEarly === 'grid_documenti_visionare_firmare_subvectors') {
+    if ($returnAppEarly === 'grid_documenti_subvectors') {
+        sc_redir('grid_documenti_subvectors', subvettoreId=[subvettoreId]);
+    } elseif ($returnAppEarly === 'grid_documenti_visionare_firmare_subvectors') {
         sc_redir('grid_documenti_visionare_firmare_subvectors', subvettoreId=[subvettoreId]);
     } else {
         sc_redir('grid_documenti_to_sign_wizard', subvettoreId=[subvettoreId]);

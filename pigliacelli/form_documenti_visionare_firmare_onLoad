@@ -1,0 +1,41 @@
+/**
+ * form_documenti_visionare_firmare → onLoad
+ *
+ * Salva e invia solo allo staff, su un documento firma già salvato.
+ * In inserimento e in visione il pulsante resta nascosto.
+ */
+
+sc_btn_display('btn_save_and_send', 'off');
+
+$idDoc = isset({id}) ? (int){id} : 0;
+if ($idDoc <= 0) {
+    return;
+}
+
+$mod = strtolower(trim((string){modalita}));
+if ($mod !== 'firma' && $mod !== 'visione') {
+    sc_lookup(rsVfLoadMod, "
+        SELECT LOWER(TRIM(COALESCE(modalita, '')))
+        FROM documenti
+        WHERE id = $idDoc
+        LIMIT 1
+    ", 'pigliacelli');
+    $mod = isset({rsVfLoadMod[0][0]}) ? strtolower(trim((string){rsVfLoadMod[0][0]})) : '';
+}
+if ($mod !== 'firma') {
+    return;
+}
+
+sc_lookup(rsVfLoadGrp, "SELECT group_id FROM sec_users_groups WHERE login = '[usr_login]'");
+$haStaff = false;
+if (isset({rsVfLoadGrp[0][0]})) {
+    foreach ({rsVfLoadGrp} as $rowGrp) {
+        $gid = (int)$rowGrp[0];
+        if ($gid === 1 || $gid === 3 || $gid === 5) {
+            $haStaff = true;
+        }
+    }
+}
+if ($haStaff) {
+    sc_btn_display('btn_save_and_send', 'on');
+}

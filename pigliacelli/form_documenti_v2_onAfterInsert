@@ -33,7 +33,9 @@ if ($v2DocId > 0 && ($v2Mod === 'visione' || $v2Mod === 'firma')) {
     sc_log_add('DOCS_V2', "afterInsert N2 doc=$v2DocId mod=$v2Mod file=[$v2File]");
 
     if ($v2File !== '') {
-        $v2Stato = ($v2Mod === 'firma') ? 5 : 4;
+        $v2Stato = ($v2Mod === 'firma')
+            ? ((strpos($v2Boxes, 'page') !== false) ? 5 : 9)
+            : 4;
         sc_exec_sql("
             UPDATE documenti
             SET stato_documento_id = $v2Stato,
@@ -47,7 +49,7 @@ if ($v2DocId > 0 && ($v2Mod === 'visione' || $v2Mod === 'firma')) {
     sc_commit_trans('pigliacelli');
     // Mail e notifica al subvettore sono quelle dell'upload, più sotto.
     // Il blank firme si apre dopo l'invio.
-    if ($v2Mod === 'firma' && $v2File !== '' && $v2Boxes === '') {
+    if ($v2Mod === 'firma' && $v2File !== '' && strpos($v2Boxes, 'page') === false) {
         $v2ApriFirme = true;
     }
 }
@@ -302,6 +304,16 @@ if (!function_exists('form_docs_saluto_subvettore')) {
 
         return 'Gentile subvettore';
     }
+}
+
+// Firma: il Salva non avvisa il subvettore. La mail parte da btn_save_and_send,
+// e solo se sign_boxes_json ha almeno un riquadro.
+if ($v2Mod === 'firma') {
+    sc_log_add('MAIL_DOCS', "onAfterInsert doc=$v2DocId — firma salvata senza invio");
+    if ($v2ApriFirme) {
+        sc_redir('blank_posiziona_firme_pdf', documentoId=$v2DocId; return_app=$v2Return);
+    }
+    return;
 }
 
 // Recupero nome tipo documento

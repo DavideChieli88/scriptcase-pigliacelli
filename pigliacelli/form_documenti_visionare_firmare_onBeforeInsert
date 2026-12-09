@@ -32,7 +32,12 @@ if ($file === '' && !empty($_FILES) && is_array($_FILES)) {
 }
 
 if ($file !== '') {
-    {stato_documento_id} = ($mod === 'firma') ? 5 : 4; // Da firmare | Da visionare
+    if ($mod === 'firma') {
+        $boxesBi = trim((string){sign_boxes_json});
+        {stato_documento_id} = (strpos($boxesBi, 'page') !== false) ? 5 : 9;
+    } else {
+        {stato_documento_id} = 4;
+    }
 } else {
     {stato_documento_id} = 1; // In attesa di caricamento
 }

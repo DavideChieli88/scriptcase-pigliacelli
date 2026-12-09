@@ -12,11 +12,13 @@ I file `form_documenti_v2_*` nel repo sono la **sorgente da incollare** nell’a
 2. Pulsanti PHP:
    - `btn_posiziona_firme` ← `form_documenti_v2_btn_posiziona_firme` (`return_app=form_documenti`)
    - `btn_presa_visione` ← `form_documenti_v2_btn_presa_visione`
+   - `btn_save_and_send` ← `form_documenti_v2_btn_salva_invia` (PHP, label **Salva e invia**). Il Salva standard non manda la mail di firma.
 3. Eventi — sostituisci con i file `form_documenti_v2_*`:
 
 | Evento SC | File repo |
 |-----------|-----------|
 | onScriptInit | `form_documenti_v2_onScriptInit` |
+| onLoad | `form_documenti_v2_onLoad` |
 | onLoadRecord | `form_documenti_v2_onLoadRecord` |
 | onBeforeInsert | `form_documenti_v2_onBeforeInsert` |
 | onBeforeUpdate | `form_documenti_v2_onBeforeUpdate` |
@@ -47,7 +49,7 @@ I file `form_documenti_v2_*` nel repo sono la **sorgente da incollare** nell’a
 |----------|---------------|--------|
 | upload | 1 → 2 (come oggi) + mail/correzione | mail e notifica al subvettore in inserimento |
 | visione | 4 → 6 (presa visione) | come upload: mail e notifica al subvettore in inserimento |
-| firma | 5 → 7 (webhook) oppure 5 → 8 (rifiuto, definitivo) | come upload: mail e notifica al subvettore in inserimento, poi blank riquadri |
+| firma | 5 → 7 (webhook) oppure 5 → 8 (rifiuto, definitivo) | Salva: niente mail. Se i riquadri sono vuoti apre il blank. **Salva e invia** (`btn_save_and_send`): mail e notifica, solo se `sign_boxes_json` ha un riquadro. Il subvettore non vede la riga finché manca quel JSON |
 
 ## Dipendenze
 

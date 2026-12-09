@@ -1,0 +1,55 @@
+/**
+ * form_documenti (v2) → onLoad
+ *
+ * Subvettore (group 2, senza ruoli staff): firma e visione in sola lettura.
+ * Upload resta modificabile. Lo staff non è toccato.
+ */
+
+$idDoc = isset({id}) ? (int){id} : 0;
+if ($idDoc <= 0) {
+    return;
+}
+
+$mod = strtolower(trim((string){modalita}));
+if ($mod !== 'firma' && $mod !== 'visione') {
+    sc_lookup(rsLoadMod, "
+        SELECT LOWER(TRIM(COALESCE(modalita, 'upload')))
+        FROM documenti
+        WHERE id = $idDoc
+        LIMIT 1
+    ", 'pigliacelli');
+    $mod = isset({rsLoadMod[0][0]}) ? strtolower(trim((string){rsLoadMod[0][0]})) : '';
+}
+if ($mod !== 'firma' && $mod !== 'visione') {
+    return;
+}
+
+sc_lookup(rsLoadGrp, "SELECT group_id FROM sec_users_groups WHERE login = '[usr_login]'");
+$soloSub = false;
+$haStaff = false;
+if (isset({rsLoadGrp[0][0]})) {
+    foreach ({rsLoadGrp} as $rowGrp) {
+        $gid = (int)$rowGrp[0];
+        if ($gid === 2) {
+            $soloSub = true;
+        }
+        if ($gid === 1 || $gid === 3 || $gid === 5) {
+            $haStaff = true;
+        }
+    }
+}
+if ($haStaff && $mod === 'firma') {
+    sc_btn_display('btn_save_and_send', 'on');
+}
+if (!$soloSub || $haStaff) {
+    return;
+}
+
+sc_field_readonly({tipo_documento_id}, 'on');
+sc_field_readonly({file}, 'on');
+sc_field_readonly({data_scadenza}, 'on');
+sc_field_readonly({stato_documento_id}, 'on');
+sc_btn_display('update', 'off');
+sc_btn_display('save', 'off');
+sc_btn_display('ok', 'off');
+sc_btn_display('delete', 'off');

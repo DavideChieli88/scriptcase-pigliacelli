@@ -1,0 +1,28 @@
+/**
+ * form_documenti_visionare_firmare → campo modalita → onChange (Ajax)
+ *
+ * Salva e invia solo su un record firma già salvato, e solo allo staff.
+ */
+
+$idDoc = isset({id}) ? (int){id} : 0;
+$mod = strtolower(trim((string){modalita}));
+if ($idDoc <= 0 || $mod !== 'firma') {
+    sc_btn_display('btn_save_and_send', 'off');
+    return;
+}
+
+sc_lookup(rsVfModGrp, "SELECT group_id FROM sec_users_groups WHERE login = '[usr_login]'");
+$haStaff = false;
+if (isset({rsVfModGrp[0][0]})) {
+    foreach ({rsVfModGrp} as $rowGrp) {
+        $gid = (int)$rowGrp[0];
+        if ($gid === 1 || $gid === 3 || $gid === 5) {
+            $haStaff = true;
+        }
+    }
+}
+if ($haStaff) {
+    sc_btn_display('btn_save_and_send', 'on');
+} else {
+    sc_btn_display('btn_save_and_send', 'off');
+}

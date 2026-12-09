@@ -1,0 +1,90 @@
+/**
+ * grid_documenti_subvectors → Action Bar btn_anteprima
+ *
+ * Solo modalita=firma non firmato: apre download_document_file.
+ * Grid stale: se già firmato_il → sc_redir sulla stessa grid.
+ */
+
+if (session_status() !== PHP_SESSION_ACTIVE) {
+    @session_start();
+}
+
+$subId = 0;
+if (isset([subvettoreId]) && (int)[subvettoreId] > 0) {
+    $subId = (int)[subvettoreId];
+}
+if ($subId <= 0 && !empty($_SESSION['vf_subvectors_subvettore_id'])) {
+    $subId = (int)$_SESSION['vf_subvectors_subvettore_id'];
+}
+
+$usrLogin = trim((string)[usr_login]);
+if ($subId <= 0 && $usrLogin !== '' && strcasecmp($usrLogin, 'Guest') !== 0) {
+    $loginSql = str_replace("'", "''", $usrLogin);
+    sc_lookup(rsAntSubAuth, "
+        SELECT COALESCE(su.subvettore_id, 0)
+        FROM sec_users su
+        INNER JOIN sec_users_groups sug
+            ON sug.login = su.login
+           AND sug.group_id = 2
+        WHERE su.login = '$loginSql'
+        LIMIT 1
+    ", 'pigliacelli');
+    $subId = !empty({rsAntSubAuth[0][0]}) ? (int){rsAntSubAuth[0][0]} : 0;
+}
+
+$documentoId = 0;
+if (isset({id}) && (int){id} > 0) {
+    $documentoId = (int){id};
+}
+
+if ($documentoId <= 0 || $subId <= 0) {
+    sc_error_message('Documento o subvettore non identificati.');
+    return;
+}
+
+sc_lookup(rsAntChk, "
+    SELECT
+        d.id,
+        LOWER(TRIM(COALESCE(d.modalita, ''))),
+        TRIM(COALESCE(d.file, '')),
+        COALESCE(d.firmato_il, ''),
+        COALESCE(d.stato_documento_id, 0)
+    FROM documenti d
+    WHERE d.id = $documentoId
+      AND d.subvettore_id = $subId
+    LIMIT 1
+", 'pigliacelli');
+
+if (empty({rsAntChk[0][0]})) {
+    sc_error_message('Documento non trovato o non tuo.');
+    return;
+}
+
+$documentoId = (int){rsAntChk[0][0]};
+$mod = trim((string){rsAntChk[0][1]});
+$fileVal = trim((string){rsAntChk[0][2]});
+$firmatoIl = trim((string){rsAntChk[0][3]});
+$statoId = (int){rsAntChk[0][4]};
+
+$firmato = (
+    $firmatoIl !== ''
+    && strcasecmp($firmatoIl, 'null') !== 0
+    && strpos($firmatoIl, '0000-00-00') !== 0
+);
+
+if ($firmato || $statoId === 7) {
+    if (function_exists('sc_log_add')) {
+        sc_log_add('DOCS_VF_SUB', "btn_anteprima STALE doc=$documentoId già firmato → redir grid");
+    }
+    [subvettoreId] = $subId;
+    sc_redir('grid_documenti_subvectors', subvettoreId=[subvettoreId]);
+    return;
+}
+
+if ($mod !== 'firma' || $fileVal === '') {
+    sc_error_message('Anteprima disponibile solo per documenti da firmare con PDF.');
+    return;
+}
+
+[documentoId] = $documentoId;
+sc_redir('download_document_file', documentoId=[documentoId], '_blank');

@@ -31,12 +31,16 @@ SELECT
 FROM documenti
 WHERE modalita IN ('visione', 'firma')
   AND subvettore_id = [subvettoreId]
+  AND (
+    LOWER(TRIM(COALESCE(modalita, ''))) <> 'firma'
+    OR INSTR(COALESCE(sign_boxes_json, ''), 'page') > 0
+  )
 ```
 
 ## In ScriptCase
 
 1. Grid **`grid_documenti_visionare_firmare_subvectors`**, connessione `pigliacelli`, security Yes.
-2. Globale IN **`subvettoreId`** (Integer, default 0). Valorizzata in onScriptInit.
+2. Globale IN **`subvettoreId`** (Integer, default 0). Valorizzata in onScriptInit. Il filtro sui riquadri è solo nel WHERE qui sopra: non usare `sc_select_where` in onScriptInit.
 3. Eventi — incolla i file repo:
 
 | Evento / pulsante | File |

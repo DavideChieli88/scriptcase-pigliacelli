@@ -21,3 +21,9 @@ if ($isInsert && $mod === 'upload') {
     // visione/firma in insert, oppure qualsiasi update
     sc_field_display({file}, 'on');
 }
+
+if (!$isInsert && $mod === 'firma') {
+    sc_btn_display('btn_save_and_send', 'on');
+} else {
+    sc_btn_display('btn_save_and_send', 'off');
+}

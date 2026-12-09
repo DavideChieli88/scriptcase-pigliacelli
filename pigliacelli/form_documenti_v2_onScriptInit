@@ -54,10 +54,12 @@ if ($isSoloSubvettore) {
     sc_field_display({modalita}, 'off');
     sc_btn_display('btn_posiziona_firme', 'off');
     sc_btn_display('btn_presa_visione', 'off');
+    sc_btn_display('btn_save_and_send', 'off');
 } else {
     sc_field_display({modalita}, 'on');
     sc_btn_display('btn_posiziona_firme', 'off');
     sc_btn_display('btn_presa_visione', 'off');
+    sc_btn_display('btn_save_and_send', 'off');
 }
 
 // Visibilità {file} per staff: definita dopo $isInsert (più sotto)

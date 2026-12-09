@@ -51,7 +51,8 @@ sc_lookup(rsFirmaChk, "
         TRIM(COALESCE(d.file, '')),
         COALESCE(d.firmato_il, ''),
         LOWER(TRIM(COALESCE(d.modalita, ''))),
-        COALESCE(d.stato_documento_id, 0)
+        COALESCE(d.stato_documento_id, 0),
+        TRIM(COALESCE(d.sign_boxes_json, ''))
     FROM documenti d
     WHERE d.id = $documentoId
       AND d.subvettore_id = $subId
@@ -93,6 +94,10 @@ if ($firmato || $statoId === 7) {
 
 if ($mod !== 'firma' || $fileVal === '') {
     sc_error_message('Documento non firmabile (serve modalita=firma e PDF).');
+    return;
+}
+if (strpos(trim((string){rsFirmaChk[0][6]}), 'page') === false) {
+    sc_error_message('Il documento non è ancora stato inviato: mancano i riquadri di firma.');
     return;
 }
 

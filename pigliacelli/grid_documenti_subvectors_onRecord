@@ -1,0 +1,63 @@
+/**
+ * grid_documenti_subvectors → onRecord
+ *
+ * Stessi campi di grid_documenti_visionare_firmare_subvectors:
+ *   {modalita}  {file}  {firmato_il}  {stato_documento_id}
+ * Più {is_not_ok} / {is_not_ok_label}, già su questa grid.
+ *
+ * btn_apri      — modalita visione + PDF
+ * btn_anteprima — modalita firma + PDF + non firmato
+ * btn_firma     — come anteprima, stato ≠ 8
+ * btn_firmato   — modalita firma + già firmato
+ *
+ * Macro: niente spazi nelle graffe. Ogni {campo} una sola volta.
+ */
+
+$notOk = {is_not_ok};
+{is_not_ok_label} = ((int)$notOk === 1) ? 'Da correggere' : 'No';
+
+$mod = strtolower(trim((string){modalita}));
+$file = trim((string){file});
+$firmatoIl = trim((string){firmato_il});
+$statoRaw = trim((string){stato_documento_id});
+$statoId = (int)$statoRaw;
+
+$hasFile = ($file !== '');
+$firmato = (
+    $firmatoIl !== ''
+    && strcasecmp($firmatoIl, 'null') !== 0
+    && strpos($firmatoIl, '0000-00-00') !== 0
+);
+if (!$firmato && ($statoId === 7 || strcasecmp($statoRaw, 'Firmato') === 0)) {
+    $firmato = true;
+}
+$rifiutata = ($statoId === 8 || strcasecmp($statoRaw, 'Firma rifiutata') === 0);
+
+if ($mod === '' && (strcasecmp($statoRaw, 'Da firmare') === 0 || $statoId === 5 || $firmato || $rifiutata)) {
+    $mod = 'firma';
+}
+if ($mod === '' && (strcasecmp($statoRaw, 'Da visionare') === 0 || strcasecmp($statoRaw, 'Visionato') === 0 || $statoId === 4 || $statoId === 6)) {
+    $mod = 'visione';
+}
+
+sc_actionbar_hide('btn_apri');
+sc_actionbar_hide('btn_anteprima');
+sc_actionbar_hide('btn_firma');
+sc_actionbar_hide('btn_firmato');
+
+if ($mod === 'visione' && $hasFile) {
+    sc_actionbar_show('btn_apri');
+}
+
+if ($mod === 'firma' && $hasFile && !$firmato && $rifiutata) {
+    sc_actionbar_show('btn_anteprima');
+}
+
+if ($mod === 'firma' && $hasFile && !$firmato && !$rifiutata) {
+    sc_actionbar_show('btn_anteprima');
+    sc_actionbar_show('btn_firma');
+}
+
+if ($mod === 'firma' && $firmato) {
+    sc_actionbar_show('btn_firmato');
+}

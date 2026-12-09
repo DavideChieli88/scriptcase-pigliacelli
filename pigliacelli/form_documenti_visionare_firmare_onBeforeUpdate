@@ -53,7 +53,23 @@ $statoNow = (int){stato_documento_id};
 
 if ($file !== '') {
     if ($statoNow !== 6 && $statoNow !== 7 && $statoNow !== 8) {
-        {stato_documento_id} = ($mod === 'firma') ? 5 : 4; // Da firmare | Da visionare
+        if ($mod === 'firma') {
+            $boxesBu = trim((string){sign_boxes_json});
+            if (strpos($boxesBu, 'page') === false && $docId > 0) {
+                sc_lookup(rsVfBoxBu, "
+                    SELECT TRIM(COALESCE(sign_boxes_json, ''))
+                    FROM documenti
+                    WHERE id = $docId
+                    LIMIT 1
+                ", 'pigliacelli');
+                if (isset({rsVfBoxBu[0][0]})) {
+                    $boxesBu = trim((string){rsVfBoxBu[0][0]});
+                }
+            }
+            {stato_documento_id} = (strpos($boxesBu, 'page') !== false) ? 5 : 9;
+        } else {
+            {stato_documento_id} = 4;
+        }
     }
 } elseif ($statoNow <= 0) {
     {stato_documento_id} = 1;

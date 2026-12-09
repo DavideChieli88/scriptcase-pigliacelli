@@ -40,6 +40,9 @@ if (session_status() !== PHP_SESSION_ACTIVE) {
 }
 $_SESSION['vf_subvectors_subvettore_id'] = $subId;
 
+// Il filtro «firma senza riquadri» sta nel WHERE della grid, non qui.
+// sc_select_where lo accoda senza AND e la SELECT va in errore.
+
 // sc_label richiede {campo} — senza graffe SC genera PHP invalido (unexpected "=")
 sc_label({presa_visione_at}) = 'Presa visione';
 sc_label({firmato_il}) = 'Firmato il';

@@ -1,0 +1,53 @@
+/**
+ * grid_documenti_subvectors → onScriptInit
+ *
+ * Elenco documenti del subvettore loggato (group_id=2).
+ * Valorizza [subvettoreId] usato dai pulsanti presa visione / firma.
+ * Non filtra la SQL: upload, visione e firma restano tutti in lista.
+ * Lo show/hide è in onRecord.
+ *
+ * Se onScriptInit esiste già in ScriptCase, tieni il resto e incolla
+ * da qui solo il blocco che assegna [subvettoreId] e la sessione.
+ * Niente sc_label: con la colonna non ancora nel dizionario della grid
+ * Scriptcase genera Parse error unexpected "=" expecting ")".
+ */
+
+$usrLogin = trim((string)[usr_login]);
+if ($usrLogin === '' || strcasecmp($usrLogin, 'Guest') === 0) {
+    sc_redir('app_Login');
+}
+$loginSql = str_replace("'", "''", $usrLogin);
+
+sc_lookup(rsGridDocSubAuth, "
+    SELECT
+        sug.group_id,
+        COALESCE(su.subvettore_id, 0)
+    FROM sec_users su
+    INNER JOIN sec_users_groups sug
+        ON sug.login = su.login
+       AND sug.group_id = 2
+    WHERE su.login = '$loginSql'
+    LIMIT 1
+", 'pigliacelli');
+
+$authGroup = {rsGridDocSubAuth[0][0]};
+$authSub = {rsGridDocSubAuth[0][1]};
+$groupId = (int)$authGroup;
+$subId = (int)$authSub;
+
+if ($groupId !== 2) {
+    sc_redir('app_menu');
+}
+if ($subId <= 0) {
+    sc_error_message('Subvettore non associato al login.');
+    sc_redir('app_menu');
+}
+
+[subvettoreId] = $subId;
+if (session_status() !== PHP_SESSION_ACTIVE) {
+    @session_start();
+}
+$_SESSION['vf_subvectors_subvettore_id'] = $subId;
+
+// Il filtro «firma senza riquadri» sta nel WHERE della grid, non qui.
+// sc_select_where su questa SQL (sottoquery nm_sel_esp) lo accoda fuori dal WHERE.

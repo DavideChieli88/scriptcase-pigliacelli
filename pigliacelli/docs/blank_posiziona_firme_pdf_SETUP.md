@@ -30,8 +30,8 @@ CDN usate (serve rete in UAT): PDF.js 3.11 + interact.js 1.10.
 |-------|--------|------|
 | `documentoId` | int | documenti |
 | `contrattoId` | int | contratti (se valorizzato e documentoId vuoto → target contratti) |
-| `return_app` | nome app SC | destinazione **Esci** |
-| `mode` | `ui` \| `pdf` \| `save` | interni |
+| `return_app` | nome app SC | destinazione **Esci**. Se è una form e il target è un documento, l'URL include `nmgp_opcao=igual` e `id` di quel record |
+| `mode` | `ui` \| `pdf` \| `save` \| `invia` | `invia` = mail e notifica firma, solo target documenti, solo se il JSON ha un riquadro |
 
 Esempi:
 

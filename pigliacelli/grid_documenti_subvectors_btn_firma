@@ -1,0 +1,121 @@
+/**
+ * grid_documenti_subvectors → Action Bar btn_firma
+ *
+ * Avvia EasyGN (easygn_start_wf_docs).
+ * Grid stale: se già firmato_il a DB → sc_redir sulla stessa grid.
+ * Pulsante PHP (non Ajax).
+ */
+
+if (session_status() !== PHP_SESSION_ACTIVE) {
+    @session_start();
+}
+
+$subId = 0;
+if (isset([subvettoreId]) && (int)[subvettoreId] > 0) {
+    $subId = (int)[subvettoreId];
+}
+if ($subId <= 0 && !empty($_SESSION['vf_subvectors_subvettore_id'])) {
+    $subId = (int)$_SESSION['vf_subvectors_subvettore_id'];
+}
+
+$usrLogin = trim((string)[usr_login]);
+if ($subId <= 0 && $usrLogin !== '' && strcasecmp($usrLogin, 'Guest') !== 0) {
+    $loginSql = str_replace("'", "''", $usrLogin);
+    sc_lookup(rsFirmaSubAuth, "
+        SELECT COALESCE(su.subvettore_id, 0)
+        FROM sec_users su
+        INNER JOIN sec_users_groups sug
+            ON sug.login = su.login
+           AND sug.group_id = 2
+        WHERE su.login = '$loginSql'
+        LIMIT 1
+    ", 'pigliacelli');
+    $subId = !empty({rsFirmaSubAuth[0][0]}) ? (int){rsFirmaSubAuth[0][0]} : 0;
+}
+
+$documentoId = 0;
+if (isset({id}) && (int){id} > 0) {
+    $documentoId = (int){id};
+}
+
+if ($documentoId <= 0 || $subId <= 0) {
+    sc_error_message('Documento o subvettore non identificati.');
+    return;
+}
+
+// Lettura DB senza filtrare firmato_il → distingue stale vs errore
+sc_lookup(rsFirmaChk, "
+    SELECT
+        d.id,
+        d.subvettore_id,
+        TRIM(COALESCE(d.file, '')),
+        COALESCE(d.firmato_il, ''),
+        LOWER(TRIM(COALESCE(d.modalita, ''))),
+        COALESCE(d.stato_documento_id, 0),
+        TRIM(COALESCE(d.sign_boxes_json, ''))
+    FROM documenti d
+    WHERE d.id = $documentoId
+      AND d.subvettore_id = $subId
+    LIMIT 1
+", 'pigliacelli');
+
+if (empty({rsFirmaChk[0][0]})) {
+    sc_error_message('Documento non trovato o non tuo.');
+    return;
+}
+
+$documentoId = (int){rsFirmaChk[0][0]};
+$subId = (int){rsFirmaChk[0][1]};
+$fileVal = trim((string){rsFirmaChk[0][2]});
+$firmatoIl = trim((string){rsFirmaChk[0][3]});
+$mod = trim((string){rsFirmaChk[0][4]});
+$statoId = (int){rsFirmaChk[0][5]};
+
+$firmato = (
+    $firmatoIl !== ''
+    && strcasecmp($firmatoIl, 'null') !== 0
+    && strpos($firmatoIl, '0000-00-00') !== 0
+);
+
+if ($statoId === 8) {
+    sc_error_message('Firma rifiutata. Il documento non può essere firmato di nuovo.');
+    return;
+}
+
+// Grid stale: riga mostra ancora Firma ma DB già firmato / stato 7
+if ($firmato || $statoId === 7) {
+    if (function_exists('sc_log_add')) {
+        sc_log_add('DOCS_VF_SUB', "btn_firma STALE doc=$documentoId già firmato → redir grid");
+    }
+    [subvettoreId] = $subId;
+    sc_redir('grid_documenti_subvectors', subvettoreId=[subvettoreId]);
+    return;
+}
+
+if ($mod !== 'firma' || $fileVal === '') {
+    sc_error_message('Documento non firmabile (serve modalita=firma e PDF).');
+    return;
+}
+if (strpos(trim((string){rsFirmaChk[0][6]}), 'page') === false) {
+    sc_error_message('Il documento non è ancora stato inviato: mancano i riquadri di firma.');
+    return;
+}
+
+[documentoId] = $documentoId;
+[subvettoreId] = $subId;
+$_SESSION['documentoId'] = $documentoId;
+$_SESSION['vf_subvectors_subvettore_id'] = $subId;
+$_SESSION['documento_verde_return_to'] = 'grid_documenti_subvectors';
+
+if (function_exists('sc_log_add')) {
+    sc_log_add(
+        'DOCS_VF_SUB',
+        "btn_firma doc=$documentoId sub=$subId open easygn_start_wf_docs"
+    );
+}
+
+sc_redir(
+    'easygn_start_wf_docs',
+    documentoId=[documentoId];subvettoreId=[subvettoreId];return_to=grid_documenti_subvectors,
+    '_blank'
+);

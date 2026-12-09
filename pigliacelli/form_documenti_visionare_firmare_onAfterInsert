@@ -2,8 +2,9 @@
  * form_documenti_visionare_firmare → onAfterInsert
  *
  * Riallinea stato N2 se SC valorizza {file} solo after.
- * Mail + notifica SC al subvettore (come form_documenti onAfterInsert, testi visione/firma).
- * Firma + PDF → editor riquadri (dopo le notifiche).
+ * Visione: mail + notifica al subvettore, come prima.
+ * Firma: il Salva non avvisa. Se il PDF non ha riquadri, apre blank_posiziona_firme_pdf.
+ * La mail di firma parte da btn_save_and_send, solo con sign_boxes_json valorizzato.
  */
 
 if (!function_exists('form_docs_email_pulisci')) {
@@ -282,8 +283,23 @@ if ($mod !== 'visione' && $mod !== 'firma' && $docId > 0) {
     }
 }
 
+$boxes = '';
+if ($docId > 0) {
+    sc_lookup(rsVfBoxesAfterIns, "
+        SELECT TRIM(COALESCE(sign_boxes_json, ''))
+        FROM documenti
+        WHERE id = $docId
+        LIMIT 1
+    ", 'pigliacelli');
+    $boxes = isset({rsVfBoxesAfterIns[0][0]}) ? trim((string){rsVfBoxesAfterIns[0][0]}) : '';
+}
+
 if ($docId > 0 && $file !== '') {
-    $statoN2 = ($mod === 'firma') ? 5 : 4; // Da firmare | Da visionare
+    if ($mod === 'firma') {
+        $statoN2 = (strpos($boxes, 'page') !== false) ? 5 : 9;
+    } else {
+        $statoN2 = 4;
+    }
     sc_exec_sql("
         UPDATE documenti
         SET stato_documento_id = $statoN2,
@@ -294,7 +310,17 @@ if ($docId > 0 && $file !== '') {
     {stato_documento_id} = $statoN2;
 }
 
-// --- Mail + notifica SC al subvettore (richiesta visione/firma) ---
+// Firma: niente mail al primo Salva. I riquadri mancanti aprono l'editor.
+if ($mod === 'firma') {
+    sc_log_add('MAIL_DOCS', "vf afterInsert doc=$docId — firma salvata senza invio");
+    if ($docId > 0 && $file !== '' && strpos($boxes, 'page') === false) {
+        sc_commit_trans('pigliacelli');
+        sc_redir('blank_posiziona_firme_pdf', documentoId=$docId; return_app=$returnApp);
+    }
+    return;
+}
+
+// --- Mail + notifica SC al subvettore (solo visione) ---
 $tipoDocId = (int){tipo_documento_id};
 sc_lookup(rsTipoDocVf, "
     SELECT nome
@@ -550,9 +576,4 @@ if ($notifyLogin !== '' && $notifyFrom !== '') {
     sc_log_add('MAIL_DOCS', "vf afterInsert doc=$docId — notifica SC saltata: login destinatario vuoto");
 } else {
     sc_log_add('MAIL_DOCS', "vf afterInsert doc=$docId — notifica SC saltata: from vuoto");
-}
-
-if ($docId > 0 && $mod === 'firma' && $file !== '') {
-    sc_commit_trans('pigliacelli');
-    sc_redir('blank_posiziona_firme_pdf', documentoId=$docId; return_app=$returnApp);
 }
