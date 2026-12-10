@@ -244,4 +244,8 @@ if ($notifyOk) {
 }
 sc_alert($msgAlert);
 sc_commit_trans('pigliacelli');
+if (!isset($_SESSION['docs_firma_invio']) || !is_array($_SESSION['docs_firma_invio'])) {
+    $_SESSION['docs_firma_invio'] = array();
+}
+$_SESSION['docs_firma_invio'][(int)$docId] = 1;
 sc_ajax_javascript("nm_atualiza('alterar');");

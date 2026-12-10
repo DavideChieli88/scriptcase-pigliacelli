@@ -53,7 +53,7 @@ if ($mod === 'firma' && $hasFile && !$firmato && $rifiutata) {
     sc_actionbar_show('btn_anteprima');
 }
 
-if ($mod === 'firma' && $hasFile && !$firmato && !$rifiutata) {
+if ($mod === 'firma' && $hasFile && !$firmato && $statoId === 5) {
     sc_actionbar_show('btn_anteprima');
     sc_actionbar_show('btn_firma');
 }

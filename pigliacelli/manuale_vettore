@@ -14,33 +14,58 @@
  * Parametri: subvector, subvettoreId, documentoId, auto_save_pdf=S, return_to
  */
 
+// Scriptcase spesso svuota $_GET: l'indirizzo di Apri/Firma resta in QUERY_STRING.
+$qsMap = array();
+$rawQs = isset($_SERVER['QUERY_STRING']) ? (string)$_SERVER['QUERY_STRING'] : '';
+if ($rawQs === '' && !empty($_SERVER['REQUEST_URI']) && strpos((string)$_SERVER['REQUEST_URI'], '?') !== false) {
+    $rawQs = substr((string)$_SERVER['REQUEST_URI'], strpos((string)$_SERVER['REQUEST_URI'], '?') + 1);
+}
+if ($rawQs !== '') {
+    parse_str($rawQs, $qsMap);
+}
+$pickId = function ($key) use ($qsMap) {
+    if (isset($_GET[$key]) && (int)$_GET[$key] > 0) {
+        return (int)$_GET[$key];
+    }
+    if (isset($qsMap[$key]) && (int)$qsMap[$key] > 0) {
+        return (int)$qsMap[$key];
+    }
+    if (isset($_POST[$key]) && (int)$_POST[$key] > 0) {
+        return (int)$_POST[$key];
+    }
+    return 0;
+};
 $subvector = 0;
-if ((int)[subvector] > 0) {
+foreach (array('subvector', 'subvettoreId', 'subvettore_id', 'subId') as $k) {
+    $picked = $pickId($k);
+    if ($picked > 0) {
+        $subvector = $picked;
+        break;
+    }
+}
+if ($subvector <= 0 && (int)[subvector] > 0) {
     $subvector = (int)[subvector];
 }
 if ($subvector <= 0 && (int)[subvettoreId] > 0) {
     $subvector = (int)[subvettoreId];
 }
-foreach (array('subvector', 'subvettoreId', 'subvettore_id', 'subId') as $k) {
-    if ($subvector > 0) {
-        break;
-    }
-    if (isset($_GET[$k]) && (int)$_GET[$k] > 0) {
-        $subvector = (int)$_GET[$k];
-    } elseif (isset($_POST[$k]) && (int)$_POST[$k] > 0) {
-        $subvector = (int)$_POST[$k];
-    } elseif (isset($_REQUEST[$k]) && (int)$_REQUEST[$k] > 0) {
-        $subvector = (int)$_REQUEST[$k];
-    }
+
+$documentoId = $pickId('documentoId');
+if ($documentoId <= 0 && (int)[documentoId] > 0) {
+    $documentoId = (int)[documentoId];
 }
 
-$documentoId = 0;
-if (isset($_GET['documentoId']) && (int)$_GET['documentoId'] > 0) {
-    $documentoId = (int)$_GET['documentoId'];
-} elseif (isset($_REQUEST['documentoId']) && (int)$_REQUEST['documentoId'] > 0) {
-    $documentoId = (int)$_REQUEST['documentoId'];
-} elseif ((int)[documentoId] > 0) {
-    $documentoId = (int)[documentoId];
+if ($documentoId > 0 && is_object($this->Db)) {
+    $rsOwner = $this->Db->Execute(
+        'SELECT subvettore_id FROM documenti WHERE id = ' . (int)$documentoId . ' LIMIT 1'
+    );
+    if ($rsOwner !== false && !$rsOwner->EOF) {
+        $docSub = (int)$rsOwner->fields[0];
+        $rsOwner->Close();
+        if ($docSub > 0) {
+            $subvector = $docSub;
+        }
+    }
 }
 
 $pdfFileName = 'manuale_vettore_rev02.pdf';

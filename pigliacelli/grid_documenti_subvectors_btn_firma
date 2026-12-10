@@ -92,6 +92,10 @@ if ($firmato || $statoId === 7) {
     return;
 }
 
+if ($statoId !== 5) {
+    sc_error_message('Il documento non è ancora stato inviato.');
+    return;
+}
 if ($mod !== 'firma' || $fileVal === '') {
     sc_error_message('Documento non firmabile (serve modalita=firma e PDF).');
     return;

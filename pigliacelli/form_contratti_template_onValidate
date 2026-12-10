@@ -97,9 +97,9 @@ if ($tipoTpl === 1 && !$hasMark($html, 'tabella_autisti')) {
     $missing[] = $phMark('tabella_autisti');
 }
 if ($missing) {
-    sc_alert(
-        'Attenzione: nel testo manca ' . implode(' e ', $missing)
-        . '. La tabella corrispondente finisce in fondo al PDF. '
-        . 'Inserisci il segnaposto nel punto in cui deve comparire.'
+    sc_error_message(
+        'Nel testo manca ' . implode(' e ', $missing)
+        . '. Inseriscilo nel punto in cui la tabella deve comparire: senza quel segnaposto il salvataggio non prosegue.'
     );
+    sc_error_exit();
 }

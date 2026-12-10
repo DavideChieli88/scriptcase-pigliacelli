@@ -35,6 +35,7 @@ WHERE modalita IN ('visione', 'firma')
     LOWER(TRIM(COALESCE(modalita, ''))) <> 'firma'
     OR INSTR(COALESCE(sign_boxes_json, ''), 'page') > 0
   )
+  AND COALESCE(stato_documento_id, 0) <> 9
 ```
 
 ## In ScriptCase

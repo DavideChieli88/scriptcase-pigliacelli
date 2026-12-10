@@ -379,7 +379,7 @@ if ($mode === 'save') {
         LIMIT 1
     ", 'pigliacelli');
     if ($table === 'documenti') {
-        $statoBox = (strpos($payload, 'page') !== false) ? 5 : 9;
+        $statoBox = 9;
         sc_exec_sql("
             UPDATE documenti
             SET stato_documento_id = $statoBox,

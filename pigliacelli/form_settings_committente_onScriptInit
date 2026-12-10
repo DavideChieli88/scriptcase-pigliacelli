@@ -1,0 +1,9 @@
+/**
+ * form_settings_committente → onScriptInit
+ *
+ * set_name è la chiave. Resta un Select (lookup manuale) così il salvataggio
+ * invia la chiave e aggiorna solo set_value. Il JS toglie la tendina.
+ */
+
+sc_btn_display('delete', 'off');
+

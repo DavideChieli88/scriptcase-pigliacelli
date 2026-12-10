@@ -13,24 +13,27 @@
  * Parametri: subvector, documentoId, auto_save_pdf=S
  */
 
+// GET prima del globale: [subvector] resta spesso quello dell'ultimo vettore aperto.
 $subvector = 0;
-if ((int)[subvector] > 0) {
+foreach (array('subvector', 'subvettoreId', 'subvettore_id', 'subId') as $k) {
+    if (isset($_GET[$k]) && (int)$_GET[$k] > 0) {
+        $subvector = (int)$_GET[$k];
+        break;
+    }
+    if (isset($_POST[$k]) && (int)$_POST[$k] > 0) {
+        $subvector = (int)$_POST[$k];
+        break;
+    }
+    if (isset($_REQUEST[$k]) && (int)$_REQUEST[$k] > 0) {
+        $subvector = (int)$_REQUEST[$k];
+        break;
+    }
+}
+if ($subvector <= 0 && (int)[subvector] > 0) {
     $subvector = (int)[subvector];
 }
 if ($subvector <= 0 && (int)[subvettoreId] > 0) {
     $subvector = (int)[subvettoreId];
-}
-foreach (array('subvector', 'subvettoreId', 'subvettore_id', 'subId') as $k) {
-    if ($subvector > 0) {
-        break;
-    }
-    if (isset($_GET[$k]) && (int)$_GET[$k] > 0) {
-        $subvector = (int)$_GET[$k];
-    } elseif (isset($_POST[$k]) && (int)$_POST[$k] > 0) {
-        $subvector = (int)$_POST[$k];
-    } elseif (isset($_REQUEST[$k]) && (int)$_REQUEST[$k] > 0) {
-        $subvector = (int)$_REQUEST[$k];
-    }
 }
 if ($subvector <= 0 && isset($this->subvector) && (int)$this->subvector > 0) {
     $subvector = (int)$this->subvector;
@@ -46,17 +49,35 @@ if (isset($_GET['documentoId']) && (int)$_GET['documentoId'] > 0) {
     $documentoId = (int)[documentoId];
 }
 
+// Fonte di verità = documenti.subvettore_id. Il globale SC può essere un altro vettore.
+if ($documentoId > 0 && is_object($this->Db)) {
+    $rsOwner = $this->Db->Execute(
+        'SELECT subvettore_id FROM documenti WHERE id = ' . (int)$documentoId . ' LIMIT 1'
+    );
+    if ($rsOwner !== false && !$rsOwner->EOF) {
+        $docSub = (int)$rsOwner->fields[0];
+        $rsOwner->Close();
+        if ($docSub > 0) {
+            $subvector = $docSub;
+        }
+    }
+}
+
 if ($subvector <= 0) {
     die('Parametro subvector mancante. Usare generate_doc_to_sign o ?subvector=<id>.');
 }
 
 $pdf = $this->Pdf;
+if (!is_object($pdf)) {
+    die('Oggetto PDF non disponibile.');
+}
+$GLOBALS['dic_pdf_obj'] = $pdf;
 $pdf->SetAutoPageBreak(false, 12);
 $pdf->SetMargins(18, 14, 18);
-if (method_exists($pdf, 'setPrintHeader')) {
+if (is_object($pdf) && method_exists($pdf, 'setPrintHeader')) {
     $pdf->setPrintHeader(false);
 }
-if (method_exists($pdf, 'setPrintFooter')) {
+if (is_object($pdf) && method_exists($pdf, 'setPrintFooter')) {
     $pdf->setPrintFooter(false);
 }
 
@@ -161,7 +182,7 @@ $dicCols = array(
     'n_personale', 'n_dirigenti', 'n_impiegati', 'n_operai',
     'fatturato_anno_1', 'fatturato_importo_1', 'fatturato_anno_2', 'fatturato_importo_2', 'fatturato_anno_3', 'fatturato_importo_3',
     'cliente_1', 'prodotto_1', 'perc_fatturato_1', 'cliente_2', 'prodotto_2', 'perc_fatturato_2', 'cliente_3', 'prodotto_3', 'perc_fatturato_3',
-    'massimale_vettoriale', 'massimale_rc_auto', 'massimale_rct_rco',
+    'massimale_vettoriale', 'massimale_rc_auto', 'massimale_rct_rco', 'medico_competente',
     'resp_qualita', 'resp_qualita_tel', 'resp_ambientale', 'resp_ambientale_tel',
     'dl_nome', 'dl_tel', 'rspp_nome', 'rspp_tel', 'resp_haccp', 'resp_haccp_tel',
     'q_5_1_iso9001', 'q_5_2_piano_iso9001', 'q_5_3_politica_qualita', 'q_5_4_resp_qualita', 'q_5_5_responsabilita',
@@ -219,6 +240,20 @@ if ($rsDic !== false && !$rsDic->EOF) {
         }
     }
     $rsDic->Close();
+}
+$dicAlias = array();
+foreach ($dic as $dk => $dv) {
+    $short = strtolower(trim((string)$dk));
+    $dot = strrpos($short, '.');
+    if ($dot !== false) {
+        $short = substr($short, $dot + 1);
+    }
+    if ($short !== '' && !array_key_exists($short, $dic) && !array_key_exists($short, $dicAlias)) {
+        $dicAlias[$short] = $dv;
+    }
+}
+foreach ($dicAlias as $ak => $av) {
+    $dic[$ak] = $av;
 }
 $yn = function ($v) {
     $v = strtolower(trim((string)$v));
@@ -314,6 +349,12 @@ $sanitizePdfFilenamePart = function ($value) {
 };
 $pdfBaseName = 'dichiarazioni_' . (int)$subvector . '_' . $sanitizePdfFilenamePart($ragione) . '_' . date('Y-m-d');
 $pdfFileName = $pdfBaseName . '.pdf';
+$GLOBALS['dic_pdf_filename'] = $pdfFileName;
+$GLOBALS['dic_pdf_subvector'] = (int)$subvector;
+$GLOBALS['dic_pdf_documento_id'] = (int)$documentoId;
+$_SESSION['dic_pdf_filename'] = $pdfFileName;
+$_SESSION['dic_pdf_subvector'] = (int)$subvector;
+$_SESSION['dic_pdf_documento_id'] = (int)$documentoId;
 $pdf->SetTitle($pdfBaseName);
 $pdf->SetCreator('Pigliacelli');
 $pdf->SetAuthor('Autotrasporti Pigliacelli S.p.A.');
@@ -437,12 +478,12 @@ $introC = 'Il sottoscritto ' . $fillOrDots($legaleNome, 22) . ', nato a ' . $fil
     . ' il ' . $fillOrDots($dataNasc, 12) . ', residente in ' . $fillOrDots($resCitta, 16)
     . ' (' . $fillOrDots($resProv, 4) . ') ' . $fillOrDots($viaFrase($resVia), 22)
     . ' n. ' . $fillOrDots($resCivico, 4) . ', C.F. ' . $fillOrDots($cfR, 18)
-    . ' nella sua qualita\' di legale rappresentante della societa\' ' . $fillOrDots($ragione, 28)
+    . ' nella sua qualità di legale rappresentante della società ' . $fillOrDots($ragione, 28)
     . ' con sede legale in ' . $fillOrDots($citta, 14) . ' provincia di (' . $provShort . ') '
     . $fillOrDots($viaFrase($indirizzo), 22) . ' n. ' . $fillOrDots($civico, 4)
     . ' P. IVA ' . $fillOrDots($piva, 16) . ' C.F. ' . $fillOrDots($cf, 18)
     . "\nIscrizione all'albo trasportatori di " . $fillOrDots($alboProv, 16) . ' n. ' . $fillOrDots($alboNum, 16)
-    . "\nIn qualita\' di vettore dell'Autotrasporti Pigliacelli S.p.A. sita in Via S. Anna n. 80, 03029 Veroli (FR) "
+    . "\n" . 'In qualità di vettore dell\'Autotrasporti Pigliacelli S.p.A. sita in Via S. Anna n. 80, 03029 Veroli (FR) '
     . 'P.IVA 00169560604 C.F. 00169560604';
 
 $introD = 'Il/La sottoscritto/a ' . $fillOrDots($legaleNome, 24) . ' nato/a a ' . $fillOrDots($luogoNasc, 14)
@@ -450,7 +491,7 @@ $introD = 'Il/La sottoscritto/a ' . $fillOrDots($legaleNome, 24) . ' nato/a a ' 
     . ', residente a ' . $fillOrDots($resCitta, 16) . ' (' . $fillOrDots($resProv, 4) . ') '
     . $fillOrDots($viaFrase($resVia), 22) . ' n. ' . $fillOrDots($resCivico, 4)
     . ', C.F. ' . $fillOrDots($cfR, 18)
-    . ', in qualita\' di Legale rappresentante dell\'impresa ' . $fillOrDots($ragione, 26)
+    . ', in qualità di Legale rappresentante dell\'impresa ' . $fillOrDots($ragione, 26)
     . ', con sede legale a ' . $fillOrDots($citta, 14) . ' (' . $provShort . ') '
     . $fillOrDots($viaFrase($indirizzo), 22) . ' n. ' . $fillOrDots($civico, 4)
     . ', P. Iva ' . $fillOrDots($piva, 14) . ', C.F. ' . $fillOrDots($cf, 16)
@@ -463,8 +504,8 @@ $introG = 'Il/la sottoscritto/a (nome e cognome) ' . $fillOrDots($legaleNome, 40
     . "\nNato/a " . $fillOrDots($luogoNasc, 16) . ' (' . $fillOrDots($provNasc, 4) . ') il '
     . $fillOrDots($dataNasc, 12) . ' residente a ' . $fillOrDots($resCitta, 16) . ' (' . $fillOrDots($resProv, 4) . ')'
     . "\n" . $fillOrDots($viaFrase($resVia), 28) . ' n. ' . $fillOrDots($resCivico, 4)
-    . ' C.F. ' . $fillOrDots($cfR, 18) . ' nella sua qualita\' di'
-    . "\nLegale rappresentante della societa\' " . $fillOrDots($ragione, 40)
+    . ' C.F. ' . $fillOrDots($cfR, 18) . ' nella sua qualità di'
+    . "\n" . 'Legale rappresentante della società ' . $fillOrDots($ragione, 40)
     . "\nCon sede a " . $fillOrDots($citta, 18) . ' (' . $provShort . ') ' . $fillOrDots($viaFrase($indirizzo), 24)
     . ' n. ' . $fillOrDots($civico, 4)
     . "\nC.F. " . $fillOrDots($cf, 24) . ' P. Iva ' . $fillOrDots($piva, 22);
@@ -473,23 +514,33 @@ $introH = 'Il sottoscritto ' . $fillOrDots($legaleNome, 28) . ', nato a ' . $fil
     . ' il ' . $fillOrDots($dataNasc, 12) . ' residente in ' . $fillOrDots($resCitta, 16)
     . ' (' . $fillOrDots($resProv, 4) . ') ' . $fillOrDots($viaFrase($resVia), 22)
     . ' n. ' . $fillOrDots($resCivico, 4) . ' C.F. ' . $fillOrDots($cfR, 18)
-    . "\nNella sua qualita\' di Legale Rappresentante della societa\' " . $fillOrDots($ragione, 28)
+    . "\n" . 'Nella sua qualità di Legale Rappresentante della società ' . $fillOrDots($ragione, 28)
     . "\ncon sede legale in " . $fillOrDots($citta, 16) . ' (' . $provShort . ') '
     . $fillOrDots($viaFrase($indirizzo), 30) . ' n. ' . $fillOrDots($civico, 4)
     . "\nP.IVA " . $fillOrDots($piva, 18) . ' C.F. ' . $fillOrDots($cf, 20)
     . "\nIscrizione all'albo trasportatori di " . $fillOrDots($alboProv, 16) . ' n. ' . $fillOrDots($alboNum, 14)
-    . "\nIn qualita\' di vettore dell'Autotrasporti Pigliacelli Spa sita in Via S. Anna, 80 03029 Veroli (FR) "
+    . "\n" . 'In qualità di vettore dell\'Autotrasporti Pigliacelli Spa sita in Via S. Anna, 80 03029 Veroli (FR) '
     . 'P.IVA 00169560604, C.F. 00169560604';
 
 $introI = 'Il/la sottoscritto/a (nome e cognome) ' . $fillOrDots($legaleNome, 40)
     . "\nnato/a " . $fillOrDots($luogoNasc, 22) . ' Prov. ' . $fillOrDots($provNasc, 4) . ' il '
     . $fillOrDots($dataNasc, 12) . ' residente a ' . $fillOrDots($resCitta, 18) . ' Prov. ' . $fillOrDots($resProv, 4)
     . "\n" . $fillOrDots($viaFrase($resVia), 24) . ' n. ' . $fillOrDots($resCivico, 4)
-    . ', C.F. ' . $fillOrDots($cfR, 18) . ', nella sua qualita\' di Legale rappresentante'
-    . "\ndella societa\' " . $fillOrDots($ragione, 48)
+    . ', C.F. ' . $fillOrDots($cfR, 18) . ', nella sua qualità di Legale rappresentante'
+    . "\n" . 'della società ' . $fillOrDots($ragione, 48)
     . "\ncon sede a " . $fillOrDots($citta, 18) . ' prov. (' . $provShort . ') '
     . $fillOrDots($viaFrase($indirizzo), 24) . ' n. ' . $fillOrDots($civico, 4)
     . "\nC.F. " . $fillOrDots($cf, 24) . ' P. Iva ' . $fillOrDots($piva, 22);
+
+$introL = 'Il/la sottoscritto/a (nome e cognome) ' . $fillOrDots($legaleNome, 40)
+    . "\n" . 'Nato/a ' . $fillOrDots($luogoNasc, 18) . ' (' . $fillOrDots($provNasc, 4) . ') il '
+    . $fillOrDots($dataNasc, 12) . ' residente a ' . $fillOrDots($resCitta, 18) . ' (' . $fillOrDots($resProv, 4) . ')'
+    . "\n" . 'In via/piazza ' . $fillOrDots($resVia, 36) . ' n. ' . $fillOrDots($resCivico, 4)
+    . ' nella sua qualità di'
+    . "\n" . 'rappresentante legale della società ' . $fillOrDots($ragione, 40)
+    . "\n" . 'Con sede a ' . $fillOrDots($citta, 22) . ' (' . $fillOrDots($prov, 4) . ') in '
+    . $fillOrDots($viaFrase($indirizzo), 24) . ' n. ' . $fillOrDots($civico, 4)
+    . "\n" . 'C.F. ' . $fillOrDots($cf, 28) . ' P. Iva ' . $fillOrDots($piva, 22);
 
 // Le parentesi delle caselle non vanno scritte nel sorgente: Scriptcase
 // interpreta [X] come globale e nel PDF esce $this->sc_temp_X.
@@ -741,16 +792,16 @@ if ($canFpdi && $pageCount > 0) {
         $w = $usableW();
         $pdf->SetFont('times', '', $size);
         $pdf->Cell(5, $lh, chr(187), 0, 0, 'L'); // »
-        $pdf->MultiCell($w - 5, $lh, $txt, 0, 'J');
-        $pdf->Ln(0.6);
+        $pdf->MultiCell($w - 5, $lh, $txt, 0, 'L');
+        $pdf->Ln(1.1);
     };
 
     $bulletDash = function ($txt, $size = 9.2, $lh = 4.0) use ($pdf, $usableW) {
         $w = $usableW();
         $pdf->SetFont('times', '', $size);
         $pdf->Cell(4, $lh, '-', 0, 0, 'L');
-        $pdf->MultiCell($w - 4, $lh, $txt, 0, 'J');
-        $pdf->Ln(0.4);
+        $pdf->MultiCell($w - 4, $lh, $txt, 0, 'L');
+        $pdf->Ln(0.8);
     };
 
     $sanzioni = 'consapevole delle sanzioni penali in caso di dichiarazioni false e della conseguente decadenza dai benefici eventualmente conseguiti (ai sensi degli artt. 75 e 76 D.P.R. 445/2000) sotto la propria responsabilità';
@@ -767,7 +818,7 @@ if ($canFpdi && $pageCount > 0) {
     $pdf->MultiCell($cw, 5.2, 'Oggetto: Autocertificazione requisiti di Qualità, Ambiente e Sicurezza nei luoghi di lavoro', 0, 'L');
     $pdf->Ln(5);
     $pdf->SetFont('times', '', 10.5);
-    $pdf->MultiCell($cw, 4.8, $introC, 0, 'J');
+    $pdf->MultiCell($cw, 5, $introC, 0, 'L');
     $pdf->Ln(4);
     $pdf->SetFont('times', 'B', 12);
     $pdf->Cell($cw, 6, 'Dichiara', 0, 1, 'C');
@@ -778,7 +829,7 @@ if ($canFpdi && $pageCount > 0) {
     $pdf->SetFont('times', '', 9.5);
     $pdf->MultiCell(
         $cw,
-        4.2,
+        4.6,
         'Che l\'esecuzione dei servizi di trasporto avviene in ottemperanza a quanto previsto dalla normativa vigente in materia e nel rispetto del Codice della Strada in vigore, nel rispetto dell\'Ambiente e della Sicurezza nei luoghi di lavoro e della Responsabilità Sociale d\'Impresa, in termini di:',
         0,
         'J'
@@ -796,15 +847,15 @@ if ($canFpdi && $pageCount > 0) {
         'È fatto divieto assoluto affidare a terzi vettori, il trasporto commissionato;',
         'Rispetto dei Principi Responsible Care, BBS, Security e Responsabilità Sociale di Impresa.',
     ) as $b) {
-        $bulletArrow($b, 9.3, 4.1);
+        $bulletArrow($b, 10, 4.5);
     }
     $pdf->Ln(2);
     $pdf->SetFont('times', '', 9.5);
-    $pdf->MultiCell($cw, 4.2, 'Il sottoscritto attesta inoltre l\'assenza di carichi pendenti e la regolarità del casellario giudiziale, nei confronti dei propri dipendenti.', 0, 'J');
+    $pdf->MultiCell($cw, 4.6, 'Il sottoscritto attesta inoltre l\'assenza di carichi pendenti e la regolarità del casellario giudiziale, nei confronti dei propri dipendenti.', 0, 'L');
     $pdf->Ln(2);
     $pdf->MultiCell(
         $cw,
-        4.1,
+        4.6,
         'Fermo restando quanto sopra, Autotrasporti Pigliacelli S.p.A., in qualità di Committente avrà libertà di verificare secondo criteri rimandati alla sua discrezione la veridicità delle dichiarazioni rese, il Vettore si impegna pertanto a fornire il completo supporto alle attività di controllo del Committente e ad espletare tutti gli adempimenti, a titolo esemplificativo e non esaustivo quelli previsti dalla normativa sulla Privacy, necessari affinché sia possibile richiedere documentazione anche direttamente ai conducenti.',
         0,
         'J'
@@ -823,7 +874,7 @@ if ($canFpdi && $pageCount > 0) {
     $pdf->Cell($cw, 6, '(DPR 445/2000)', 0, 1, 'C');
     $pdf->Ln(5);
     $pdf->SetFont('times', '', 10);
-    $pdf->MultiCell($cw, 4.6, $introD, 0, 'J');
+    $pdf->MultiCell($cw, 4.8, $introD, 0, 'L');
     $pdf->Ln(3);
     $pdf->SetFont('times', 'B', 9.5);
     $pdf->MultiCell($cw, 4.2, $sanzioni, 0, 'C');
@@ -842,7 +893,7 @@ if ($canFpdi && $pageCount > 0) {
         'che durante il trasporto di rifiuti tutti gli autoveicoli utilizzati dalla società rappresentata, nell\'esecuzione dei servizi di trasporto affidatigli dalla Autotrasporti Pigliacelli S.p.A., saranno dotati ove necessario, di idoneo kit ambientale antisversamento;',
         'che durante il trasporto di rifiuti, verrà rispettata la normativa prevista dal D. Lgs. 152/2006 e s.m.i. e, le prescrizioni individuate nell\'art. 4 della propria autorizzazione.',
     ) as $b) {
-        $bulletDash($b, 8.9, 3.9);
+        $bulletDash($b, 9.5, 4.4);
     }
     $pdf->Ln(6);
     $pdf->SetFont('times', '', 10);
@@ -986,26 +1037,25 @@ if ($canFpdi && $pageCount > 0) {
         $x0 = $ml;
         $y0 = 10;
         // logo cell
-        $pdf->Rect($x0, $y0, $logoW, 16);
+        $pdf->Rect($x0, $y0, $logoW, 20);
         $pdf->SetTextColor($brand[0], $brand[1], $brand[2]);
         $pdf->SetFont('times', 'B', 9);
-        $pdf->SetXY($x0, $y0 + 4);
+        $pdf->SetXY($x0, $y0 + 5);
         $pdf->Cell($logoW, 4, 'Autotrasporti', 0, 2, 'C');
         $pdf->Cell($logoW, 4, 'Pigliacelli SpA', 0, 0, 'C');
         $pdf->SetTextColor(0, 0, 0);
-        // title + meta
-        $pdf->Rect($x0 + $logoW, $y0, $boxW, 10);
+        $pdf->Rect($x0 + $logoW, $y0, $boxW, 14);
         $pdf->SetFont('helvetica', 'B', 8);
-        $pdf->SetXY($x0 + $logoW, $y0 + 2);
-        $pdf->Cell($boxW, 6, 'QUESTIONARIO DI QUALIFICAZIONE DEI FORNITORI/SUBVETTORI', 0, 0, 'C');
+        $pdf->SetXY($x0 + $logoW, $y0 + 1.2);
+        $pdf->MultiCell($boxW, 3.8, "QUESTIONARIO DI QUALIFICAZIONE DEI\nFORNITORI/SUBVETTORI", 0, 'C');
         $pdf->SetFont('helvetica', '', 6.5);
         $mw = $boxW / 4;
-        $pdf->SetXY($x0 + $logoW, $y0 + 10);
+        $pdf->SetXY($x0 + $logoW, $y0 + 14);
         $pdf->Cell($mw, 6, 'Rev. 03', 1, 0, 'C');
         $pdf->Cell($mw, 6, 'Del 30.08.2020', 1, 0, 'C');
         $pdf->Cell($mw, 6, 'Mod 7.4/A – All. F PGI 12', 1, 0, 'C');
         $pdf->Cell($mw, 6, 'Pagina ' . (int)$pagina . ' di 4', 1, 1, 'C');
-        $pdf->SetY($y0 + 18);
+        $pdf->SetY($y0 + 22);
         $pdf->Ln(1);
     };
 
@@ -1024,11 +1074,12 @@ if ($canFpdi && $pageCount > 0) {
         $wS = 12;
         $wN = 12;
         $wQ = $contentW - $wS - $wN;
-        $pdf->SetFont('helvetica', '', 6.8);
+        $pdf->SetFont('helvetica', '', 7.4);
+        $lh = 3.7;
         $x = $pdf->GetX();
         $y = $pdf->GetY();
-        $lines = method_exists($pdf, 'getNumLines') ? max(1, (int)$pdf->getNumLines($txt, $wQ - 2)) : max(1, (int)ceil(strlen($txt) / 95));
-        $h = max(5.8, $lines * 3.35 + 1.2);
+        $lines = method_exists($pdf, 'getNumLines') ? max(1, (int)$pdf->getNumLines(' ' . $txt, $wQ - 1.6)) : max(1, (int)ceil(strlen($txt) / 110));
+        $h = max(6.4, ($lines * $lh) + 1.8);
         if ($y + $h > 278) {
             return false;
         }
@@ -1042,7 +1093,7 @@ if ($canFpdi && $pageCount > 0) {
                 $markN = 'X';
             }
         }
-        $pdf->MultiCell($wQ, $h, ' ' . $txt, 1, 'L', false, 0, $x, $y, true, 0, false, true, $h, 'M');
+        $pdf->MultiCell($wQ, $lh, ' ' . $txt, 1, 'L', false, 0, $x, $y, true, 0, false, true, $h, 'M');
         $pdf->MultiCell($wS, $h, $markS, 1, 'C', false, 0, $x + $wQ, $y, true, 0, false, true, $h, 'M');
         $pdf->MultiCell($wN, $h, $markN, 1, 'C', false, 1, $x + $wQ + $wS, $y, true, 0, false, true, $h, 'M');
         return true;
@@ -1079,14 +1130,24 @@ if ($canFpdi && $pageCount > 0) {
     $box1 = ($yn($dget('anga_cat1')) === '1') ? $pdfBoxOn : $pdfBoxOff;
     $box4 = ($yn($dget('anga_cat4')) === '1') ? $pdfBoxOn : $pdfBoxOff;
     $box5 = ($yn($dget('anga_cat5')) === '1') ? $pdfBoxOn : $pdfBoxOff;
-    $cellLbl(
-        $box1 . '  1 del ' . $fmtDate($dget('anga_cat1_data'))
-        . '     ' . $box4 . '  4 del ' . $fmtDate($dget('anga_cat4_data'))
-        . '     ' . $box5 . '  5 del ' . $fmtDate($dget('anga_cat5_data')),
+    $pdf->SetFont('courier', '', 8);
+    $pdf->Cell(
         $contentW,
         6.5,
-        1
+        ' ' . $box1 . ' 1 del ' . $fmtDate($dget('anga_cat1_data'))
+        . '    ' . $box4 . ' 4 del ' . $fmtDate($dget('anga_cat4_data'))
+        . '    ' . $box5 . ' 5 del ' . $fmtDate($dget('anga_cat5_data')),
+        1,
+        1,
+        'L',
+        false,
+        '',
+        0,
+        false,
+        'T',
+        'M'
     );
+    $pdf->SetFont('helvetica', '', 7.5);
     $cellLbl('Attività svolta (specificate se siete abilitati al trasporto di rifiuti, alimentari e/o in regime Adr):', $contentW, 5.5, 1);
     $pdf->SetFont('helvetica', '', 7.5);
     $pdf->MultiCell($contentW, 5.2, ' ' . $dget('attivita_svolta'), 1, 'L');
@@ -1204,7 +1265,7 @@ if ($canFpdi && $pageCount > 0) {
     foreach (array(
         '7.5 - È stata svolta un\'analisi ambientale',
         '7.6 - Il personale (autisti e/o impiegati), sono stati formati sul trasporto di rifiuti',
-        '7.7 - I veicoli che trasportano i rifiuti, hanno in dotazione un kit antisversamento',
+        '7.7 - I veicoli che trasporto i rifiuti, hanno in dotazione un kit antisversamento',
         '7.8 - La vostra azienda, ha un contratto con società di pronto intervento ambientale',
         '7.9 - Sono verificati i trasporti di rifiuti eseguiti, se possono essere svolti dall\'azienda',
         '7.10 - I veicoli utilizzati per il trasporto di rifiuti, sono sempre autorizzati per le categorie ANGA',
@@ -1216,7 +1277,7 @@ if ($canFpdi && $pageCount > 0) {
     $secBar('8. REQUISITI RELATIVI AL SISTEMA SICUREZZA');
     $siNoHead();
     foreach (array(
-        '8.1 - Siete certificati OHSAS 18001 / ISO 45001 (Se sì, allegare certificato; se no rispondere alle successive; compilare comunque 8.4)',
+        '8.1 - Siete certificati OHSAS 18001 / ISO 45001 (Se sì, allegare una copia del certificato senza rispondere alle domande a seguito tranne il punto 8.4 che va compilato; se no, rispondere alle domande successive)',
         '8.2 - Esiste un piano di certificazione OHSAS 18001 / ISO 45001',
         '8.3 - La vostra azienda ha provveduto a definire, per iscritto, una Politica per la Sicurezza',
         '8.4 - È stato nominato il Datore di Lavoro e un RSPP (Se sì, indicare le generalità ed il numero di telefono)',
@@ -1248,10 +1309,10 @@ if ($canFpdi && $pageCount > 0) {
     $secBar('10. REQUISITI RELATIVI AL SISTEMA HACCP e GMP+');
     $siNoHead();
     foreach (array(
-        '10.1 - Siete certificati GMP+ (Se sì, allegare certificato senza rispondere alle successive tranne 10.4; se no rispondere alle successive)',
+        '10.1 - Siete certificati GMP+ (Se sì, allegare una copia del certificato senza rispondere alle domande a seguito tranne il punto 10.4 che va compilato; se no, rispondere alle domande successive)',
         '10.2 - Esiste un sistema di sicurezza alimentare – alimentare zootecnico',
         '10.3 - La vostra azienda ha provveduto a definire, per iscritto, una Politica per la Sicurezza Alimentare',
-        '10.4 - È stato nominato un responsabile sulla sicurezza alimentare (Se sì, indicare generalità e telefono)',
+        '10.4 - È stato nominato un responsabile sulla sicurezza alimentare (Se sì, indicare le sue generalità ed il suo numero di telefono)',
     ) as $q) {
         $siNoRow($q);
     }
@@ -1261,8 +1322,8 @@ if ($canFpdi && $pageCount > 0) {
         '10.6 - Esiste un controllo elettronico per la tracciabilità degli alimenti trasportati',
         '10.7 - Sono svolti audit per la verifica della tracciabilità e la rintracciabilità alimentare',
         '10.8 - Sono valutati tutti i PCC e/o i POA',
-        '10.9 - Esiste il Manuale dell\'autocontrollo alimentare',
-        '10.10 - Gli autisti hanno conseguito l\'attestato HACCP per la mansione svolta',
+        '10.9 - Esistono il Manuale dell\'autocontrollo alimentare',
+        '10.10 - Gli autisti ha conseguito l\'attestato HACCP per la mansione svolta',
         '10.11 - I veicoli utilizzati per il trasporto alimentare, sono sempre autorizzati per lo svolgimento del servizio',
     ) as $q) {
         $siNoRow($q);
@@ -1380,7 +1441,7 @@ if ($canFpdi && $pageCount > 0) {
     $pdf->Cell($cw, 6, '(D.P.R. n. 445 del 28.12.2000)', 0, 1, 'C');
     $pdf->Ln(6);
     $pdf->SetFont('times', '', 10.5);
-    $pdf->MultiCell($cw, 5, $introG, 0, 'J');
+    $pdf->MultiCell($cw, 5.2, $introG, 0, 'L');
     $pdf->Ln(3);
     $pdf->SetFont('times', 'B', 9.5);
     $pdf->MultiCell($cw, 4.2, $sanzioni, 0, 'C');
@@ -1414,7 +1475,7 @@ if ($canFpdi && $pageCount > 0) {
     $pdf->MultiCell($cw, 5.5, 'Oggetto: Manuale del Vettore', 0, 'L');
     $pdf->Ln(6);
     $pdf->SetFont('times', '', 11);
-    $pdf->MultiCell($cw, 5, $introH, 0, 'J');
+    $pdf->MultiCell($cw, 5.2, $introH, 0, 'L');
     $pdf->Ln(6);
     $pdf->SetFont('times', 'B', 12);
     $pdf->Cell($cw, 6, 'Dichiara', 0, 1, 'C');
@@ -1425,7 +1486,7 @@ if ($canFpdi && $pageCount > 0) {
         5,
         'Di aver ricevuto copia del Manuale del Vettore e dei suoi allegati, elaborati dall\'Autotrasporti Pigliacelli Spa, e di aver provveduto a formare/informare ed addestrare i propri conducenti sui contenuti dello stesso.',
         0,
-        'J'
+        'L'
     );
     $firmaBlocco('Luogo e data', 'Firma del legale rappresentante', $luogoData);
 
@@ -1441,7 +1502,7 @@ if ($canFpdi && $pageCount > 0) {
     $pdf->Cell($cw, 6, '(D.P.R. n. 445 del 28.12.2000)', 0, 1, 'C');
     $pdf->Ln(4);
     $pdf->SetFont('times', '', 10.5);
-    $pdf->MultiCell($cw, 5, $introI, 0, 'J');
+    $pdf->MultiCell($cw, 5.2, $introI, 0, 'L');
     $pdf->Ln(3);
     $pdf->SetFont('times', 'B', 9.5);
     $pdf->MultiCell($cw, 4.2, $sanzioni, 0, 'C');
@@ -1461,7 +1522,7 @@ if ($canFpdi && $pageCount > 0) {
     $pdf->SetFont('times', '', 9.5);
     $pdf->MultiCell(
         $cw,
-        4.2,
+        4.6,
         'Dichiara, inoltre, di essere a conoscenza che in caso di sinistro relativo ai servizi di trasporto affidatigli, in mancanza delle suindicate polizze assicurative, potrà essere assoggettato a eventuale rivalsa da parte della compagnia assicurativa della Autotrasporti Pigliacelli SpA, ed in ogni caso si impegna a manlevare e garantire la Autotrasporti Pigliacelli SpA in ogni sede, civile e penale, in modo che non abbia mai a ricevere alcun danno, onere, costo e/o conseguenza per i servizi di trasporto eseguiti dalla sottoscritta impresa/società come sub vettore.',
         0,
         'J'
@@ -1470,307 +1531,257 @@ if ($canFpdi && $pageCount > 0) {
     $pdf->Ln(3);
     $pdf->SetFont('times', 'I', 9);
     $pdf->Cell($cw, 5, 'Si allega documento di identità in corso di validità del dichiarante.', 0, 1, 'L');
-}
 
-// --- Persistenza + output ---
-// Anche in anteprima (senza auto_save) salviamo basename in DB,
-// cosi' la griglia documenti non resta sul placeholder statico.
-$autoSavePdf = (
-    (isset($_SESSION['pdf_auto_save']) && strtoupper(trim((string)$_SESSION['pdf_auto_save'])) === 'S') ||
-    (isset([auto_save_pdf]) && strtoupper(trim((string)[auto_save_pdf])) === 'S') ||
-    (isset($_GET['auto_save_pdf']) && strtoupper(trim((string)$_GET['auto_save_pdf'])) === 'S') ||
-    (isset($_REQUEST['auto_save_pdf']) && strtoupper(trim((string)$_REQUEST['auto_save_pdf'])) === 'S')
-);
-
-$sqlQuote = function ($v) {
-    return "'" . str_replace("'", "''", (string)$v) . "'";
-};
-
-/** Stessa risoluzione path di nuovo_contratto_vettore / finalize (DOCUMENT_ROOT + mkdir) */
-if (!function_exists('dich_detect_workspace_root')) {
-    function dich_detect_workspace_root($anchorFile = null)
-    {
-        if ($anchorFile === null || $anchorFile === '') {
-            $anchorFile = !empty($_SERVER['SCRIPT_FILENAME'])
-                ? (string)$_SERVER['SCRIPT_FILENAME']
-                : __FILE__;
-        }
-        $dir = is_dir($anchorFile) ? realpath($anchorFile) : dirname($anchorFile);
-        $resolved = realpath($dir);
-        if ($resolved !== false) {
-            $dir = $resolved;
-        }
-        if ($dir === false || $dir === '') {
-            return '';
-        }
-        $current = $dir;
-        for ($i = 0; $i < 12; $i++) {
-            // Root workspace = ha _lib a livello progetto, non la cartella di una singola app
-            if (is_file($current . DIRECTORY_SEPARATOR . 'index.php')
-                && is_dir($current . DIRECTORY_SEPARATOR . '_lib')
-                && (
-                    is_dir($current . DIRECTORY_SEPARATOR . 'grid_contratti')
-                    || is_dir($current . DIRECTORY_SEPARATOR . 'grid_documenti_to_sign_wizard')
-                    || is_dir($current . DIRECTORY_SEPARATOR . 'easygn_start_wf_docs')
-                )) {
-                return $current;
-            }
-            $parent = dirname($current);
-            if ($parent === $current) {
-                break;
-            }
-            $current = $parent;
-        }
-        $parent = dirname($dir);
-        return ($parent !== '' && $parent !== $dir) ? $parent : $dir;
-    }
-}
-if (!function_exists('dich_resolve_base_dir')) {
-    function dich_resolve_base_dir($configuredPath, $anchorFile = null)
-    {
-        $configuredPath = trim((string)$configuredPath);
-        if ($configuredPath === '') {
-            return '';
-        }
-        $normalized = str_replace('\\', '/', $configuredPath);
-        if ($normalized !== '' && $normalized[0] === '/') {
-            $resolved = @realpath($configuredPath);
-            if ($resolved !== false) {
-                return $resolved;
-            }
-            if (@mkdir($configuredPath, 0775, true) || is_dir($configuredPath)) {
-                $resolved = @realpath($configuredPath);
-                return $resolved !== false ? $resolved : rtrim($configuredPath, "/\\");
-            }
-            return rtrim($configuredPath, "/\\");
-        }
-        if (preg_match('#^[A-Za-z]:/#', $normalized) || preg_match('#^[A-Za-z]:\\\\#', $configuredPath)) {
-            $resolved = @realpath($configuredPath);
-            if ($resolved !== false) {
-                return $resolved;
-            }
-            if (@mkdir($configuredPath, 0775, true) || is_dir($configuredPath)) {
-                $resolved = @realpath($configuredPath);
-                return $resolved !== false ? $resolved : rtrim($configuredPath, "/\\");
-            }
-            return rtrim($configuredPath, "/\\");
-        }
-        // Come nuovo_contratto_vettore: SEMPRE prova DOCUMENT_ROOT (non solo con flag)
-        if (!empty($_SERVER['DOCUMENT_ROOT'])) {
-            $docRoot = @realpath((string)$_SERVER['DOCUMENT_ROOT']);
-            if ($docRoot !== false && $docRoot !== '') {
-                $docCand = $docRoot . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, trim($normalized, '/'));
-                if (is_dir($docCand)) {
-                    $resolved = @realpath($docCand);
-                    return $resolved !== false ? $resolved : $docCand;
+    // ---------- Allegato L ----------
+    $newPage(array(20, 16, 20));
+    $cw = 170.0;
+    $pdf->SetFont('times', '', 11);
+    $pdf->Cell($cw, 6, 'Allegato L', 0, 1, 'L');
+    $pdf->Ln(4);
+    $pdf->SetFont('times', 'B', 13);
+    $pdf->Cell($cw, 7, 'Dichiarazione sostitutiva di certificazione', 0, 1, 'C');
+    $pdf->SetFont('times', '', 11);
+    $pdf->Cell($cw, 6, '(D.P.R. n. 445 del 28.12.2000)', 0, 1, 'C');
+    $pdf->Ln(6);
+    $pdf->SetFont('times', '', 10.5);
+    $pdf->MultiCell($cw, 5.2, $introL, 0, 'L');
+    $pdf->Ln(3);
+    $pdf->SetFont('times', 'B', 9.5);
+    $pdf->MultiCell($cw, 4.2, $sanzioni, 0, 'C');
+    $pdf->Ln(3);
+    $pdf->SetFont('times', 'B', 12);
+    $pdf->Cell($cw, 6, 'DICHIARA', 0, 1, 'C');
+    $pdf->Ln(1);
+    $medicoRaw = $dget('medico_competente');
+    if ($medicoRaw === '' && (int)$subvector > 0) {
+        $rsMed = $this->Db->Execute(
+            'SELECT medico_competente, documento_id FROM subvettori_dichiarazioni WHERE subvettore_id = '
+            . (int)$subvector . ' ORDER BY anno DESC, id DESC LIMIT 30'
+        );
+        $medAny = '';
+        $medDoc = '';
+        if ($rsMed !== false) {
+            while (!$rsMed->EOF) {
+                $cand = '';
+                if (isset($rsMed->fields['medico_competente']) && !is_array($rsMed->fields['medico_competente'])) {
+                    $cand = trim((string)$rsMed->fields['medico_competente']);
                 }
-                if (@mkdir($docCand, 0775, true) || is_dir($docCand)) {
-                    $resolved = @realpath($docCand);
-                    return $resolved !== false ? $resolved : $docCand;
+                if (($cand === '' || strcasecmp($cand, 'null') === 0) && isset($rsMed->fields[0]) && !is_array($rsMed->fields[0])) {
+                    $cand = trim((string)$rsMed->fields[0]);
                 }
+                $docCand = 0;
+                if (isset($rsMed->fields['documento_id']) && !is_array($rsMed->fields['documento_id'])) {
+                    $docCand = (int)$rsMed->fields['documento_id'];
+                } elseif (isset($rsMed->fields[1]) && !is_array($rsMed->fields[1])) {
+                    $docCand = (int)$rsMed->fields[1];
+                }
+                if ($cand !== '' && strcasecmp($cand, 'null') !== 0) {
+                    if ($medAny === '') {
+                        $medAny = $cand;
+                    }
+                    if ((int)$documentoId > 0 && $docCand === (int)$documentoId) {
+                        $medDoc = $cand;
+                        break;
+                    }
+                }
+                $rsMed->MoveNext();
             }
+            $rsMed->Close();
         }
-        if ($anchorFile === null || $anchorFile === '') {
-            $anchorFile = !empty($_SERVER['SCRIPT_FILENAME'])
-                ? (string)$_SERVER['SCRIPT_FILENAME']
-                : __FILE__;
-        }
-        $root = dich_detect_workspace_root($anchorFile);
-        if ($root === '') {
-            return '';
-        }
-        $full = $root . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, trim($normalized, '/'));
-        if (!is_dir($full)) {
-            @mkdir($full, 0775, true);
-        }
-        $resolved = @realpath($full);
-        return $resolved !== false ? $resolved : $full;
-    }
-}
-
-$rsBaseDir = $this->Db->Execute("
-    SELECT set_value FROM sec_settings WHERE set_name = 'contratti_base_dir' LIMIT 1
-");
-$baseDirRaw = '';
-if ($rsBaseDir !== false && !$rsBaseDir->EOF) {
-    $baseDirRaw = trim((string)$rsBaseDir->fields[0]);
-    $rsBaseDir->Close();
-}
-if ($baseDirRaw === '') {
-    $rsBaseDir2 = $this->Db->Execute("
-        SELECT set_value FROM sec_settings WHERE set_name = 'templates_path' LIMIT 1
-    ");
-    if ($rsBaseDir2 !== false && !$rsBaseDir2->EOF) {
-        $baseDirRaw = trim((string)$rsBaseDir2->fields[0]);
-        $rsBaseDir2->Close();
-        if (preg_match('#/templates$#', str_replace('\\', '/', $baseDirRaw))) {
-            $baseDirRaw = preg_replace('#/templates$#', '', str_replace('\\', '/', $baseDirRaw));
+        if ($medDoc !== '') {
+            $medicoRaw = $medDoc;
+        } elseif ($medAny !== '') {
+            $medicoRaw = $medAny;
         }
     }
-}
-if ($baseDirRaw === '') {
-    die('Impostare sec_settings.contratti_base_dir o templates_path (stesso path di easygn_start_wf).');
-}
-
-$anchorFile = !empty($_SERVER['SCRIPT_FILENAME']) ? (string)$_SERVER['SCRIPT_FILENAME'] : __FILE__;
-$baseDir = dich_resolve_base_dir($baseDirRaw, $anchorFile);
-if ($baseDir === '') {
-    die('Impossibile risolvere baseDir da: ' . $baseDirRaw);
-}
-$baseDir = rtrim(str_replace('\\', '/', $baseDir), '/');
-
-// Basename in DB; fisico in baseDir (stessa cartella Document SC, senza subdir)
-if (!is_dir($baseDir) && !@mkdir($baseDir, 0775, true) && !is_dir($baseDir)) {
-    die('Impossibile creare la cartella: ' . $baseDir);
-}
-$relName = $pdfFileName;
-$fullPath = $baseDir . '/' . $pdfFileName;
-
-$egnJson = json_encode(
-    array('version' => 1, 'visuals' => $easygnSignVisuals),
-    JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
-);
-if (is_string($egnJson) && $egnJson !== '' && method_exists($pdf, 'SetSubject')) {
-    $pdf->SetSubject('EGN_SIGN:' . base64_encode($egnJson));
-}
-
-$pdfBin = $pdf->Output($pdfFileName, 'S');
-if (!is_string($pdfBin) || strncmp($pdfBin, '%PDF', 4) !== 0) {
-    die('Generazione PDF dichiarazioni non valida.');
-}
-if (@file_put_contents($fullPath, $pdfBin) === false) {
-    die('Impossibile salvare PDF: ' . $fullPath);
-}
-clearstatcache(true, $fullPath);
-@chmod($fullPath, 0664);
-if (!is_readable($fullPath) || filesize($fullPath) <= 0) {
-    die('PDF scritto ma non leggibile: ' . $fullPath);
-}
-
-if ($documentoId <= 0) {
-    $rsDoc = $this->Db->Execute("
-        SELECT d.id
-        FROM documenti d
-        INNER JOIN tipi_documento td ON td.id = d.tipo_documento_id
-        WHERE d.subvettore_id = " . (int)$subvector . "
-          AND (td.codice = 'dichiarazione' OR LEFT(COALESCE(td.codice, ''), 14) = 'dichiarazione_' OR ((td.codice IS NULL OR td.codice = '') AND LOWER(td.nome) LIKE '%dichiaraz%'))
-          AND (d.subvettore_autista_id IS NULL OR d.subvettore_autista_id = 0)
-          AND (d.subvettore_mezzo_id IS NULL OR d.subvettore_mezzo_id = 0)
-        ORDER BY d.id
-        LIMIT 1
-    ");
-    if ($rsDoc !== false && !$rsDoc->EOF) {
-        $documentoId = (int)$rsDoc->fields[0];
-        $rsDoc->Close();
+    $medicoNome = $fillOrDots($medicoRaw, 28);
+    $pdf->SetFont('times', '', 9.5);
+    foreach (array(
+        'che l\'impresa ha provveduto alla nomina del Medico Competente nella persona del Dott./Dott.ssa ' . $medicoNome . ';',
+        'che tutto il personale impiegato è regolarmente sottoposto al protocollo di sorveglianza sanitaria definito in funzione dei rischi specifici della mansione;',
+        'che tutti i lavoratori interessati sono in possesso di regolare giudizio di idoneità alla mansione specifica in corso di validità, rilasciato dal Medico Competente ai sensi dell\'art. 41 del D.Lgs. 81/2008, senza prescrizioni o limitazioni incompatibili con le attività da svolgere;',
+        'che l\'impresa garantisce il monitoraggio continuo delle scadenze delle visite mediche periodiche e l\'effettuazione delle eventuali visite straordinarie, al rientro da assenze prolungate ove ritenute necessarie dal Medico Competente (art. 41 D.Lgs. 81/2008 e L. 203/2024).',
+    ) as $bL) {
+        $pdf->Cell(4, 4.6, chr(183), 0, 0, 'L');
+        $pdf->MultiCell($cw - 4, 4.6, $bL, 0, 'L');
+        $pdf->Ln(1.1);
     }
+    $firmaBlocco('Luogo e data', 'Timbro e firma leggibile del dichiarante', $luogoData);
+    $pdf->Ln(4);
+    $pdf->SetFont('times', 'I', 9);
+    $pdf->Cell($cw, 5, 'Si allega documento di identità in corso di validità del dichiarante.', 0, 1, 'L');
 }
 
-if ($documentoId > 0) {
-    // Dichiarazioni: unico verde con PDF reale → solo basename in DB (come contratti)
-    $this->Db->Execute("
-        UPDATE documenti
-        SET file = " . $sqlQuote($relName) . ",
-            stato_documento_id = 2,
-            updated_at = NOW()
-        WHERE id = " . (int)$documentoId . "
-    ");
-    // Path assoluto + binario in sessione (EasyGN non dipende dal disco)
-    if (!isset($_SESSION['docs_pdf_abs']) || !is_array($_SESSION['docs_pdf_abs'])) {
-        $_SESSION['docs_pdf_abs'] = array();
-    }
-    $_SESSION['docs_pdf_abs'][$documentoId] = $fullPath;
-    if (!isset($_SESSION['docs_pdf_bin']) || !is_array($_SESSION['docs_pdf_bin'])) {
-        $_SESSION['docs_pdf_bin'] = array();
-    }
-    $_SESSION['docs_pdf_bin'][$documentoId] = base64_encode($pdfBin);
-    if (!isset($_SESSION['docs_pdf_sign']) || !is_array($_SESSION['docs_pdf_sign'])) {
-        $_SESSION['docs_pdf_sign'] = array();
-    }
-    $_SESSION['docs_pdf_sign'][$documentoId] = $easygnSignVisuals['vettore'];
-    if (!isset($_SESSION['docs_pdf_generated']) || !is_array($_SESSION['docs_pdf_generated'])) {
-        $_SESSION['docs_pdf_generated'] = array();
-    }
-    $_SESSION['docs_pdf_generated'][$documentoId] = time();
-    if (!empty($_SESSION['docs_pdf_force_regen'][$documentoId])) {
-        unset($_SESSION['docs_pdf_force_regen'][$documentoId]);
-    }
-}
-
-clearstatcache(true, $fullPath);
-@chmod($fullPath, 0664);
-if (function_exists('sc_log_add')) {
-    sc_log_add(
-        'PDF_SAVE',
-        '[documentoId=' . (int)$documentoId . '][subvettoreId=' . (int)$subvector . '] '
-        . 'fpdi=' . ($canFpdi ? '1' : '0')
-        . ' baseDirRaw=' . $baseDirRaw
-        . ' baseDir=' . $baseDir
-        . ' docroot=' . (isset($_SERVER['DOCUMENT_ROOT']) ? (string)$_SERVER['DOCUMENT_ROOT'] : '')
-        . ' rel=' . $relName
-        . ' path=' . $fullPath
-        . ' exists=' . (is_readable($fullPath) ? '1' : '0')
-        . ' size=' . (is_readable($fullPath) ? (string)filesize($fullPath) : '0')
-        . ' nextSign=' . (
-            (isset($_GET['next']) && strtolower(trim((string)$_GET['next'])) === 'sign') ? '1' : '0'
-        )
+$egnJsonNow = json_encode(
+        array('version' => 1, 'visuals' => $easygnSignVisuals),
+        JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
     );
-}
-
-
-unset($_SESSION['pdf_auto_save']);
-
-// Dopo salvataggio da Firma: vai subito a EasyGN (non richiedere secondo click)
-$nextSign = (
-    (isset($_GET['next']) && strtolower(trim((string)$_GET['next'])) === 'sign')
-    || (!empty($_SESSION['pdf_next']) && strtolower(trim((string)$_SESSION['pdf_next'])) === 'sign')
-);
-if ($nextSign && $documentoId > 0) {
-    unset($_SESSION['pdf_next']);
-    $returnToSign = '';
-    if (isset($_GET['return_to']) && trim((string)$_GET['return_to']) !== '') {
-        $returnToSign = preg_replace('/[^a-zA-Z0-9_\\-]/', '', (string)$_GET['return_to']);
-    } elseif (!empty($_SESSION['documento_verde_return_to'])) {
-        $returnToSign = preg_replace('/[^a-zA-Z0-9_\\-]/', '', (string)$_SESSION['documento_verde_return_to']);
-    } elseif (!empty($_SESSION['dichiarazioni_return_to'])) {
-        $returnToSign = preg_replace('/[^a-zA-Z0-9_\\-]/', '', (string)$_SESSION['dichiarazioni_return_to']);
+    if (is_string($egnJsonNow) && $egnJsonNow !== '' && method_exists($pdf, 'SetSubject')) {
+        $pdf->SetSubject('EGN_SIGN:' . base64_encode($egnJsonNow));
     }
-    unset($_SESSION['dichiarazioni_return_to']);
-    unset($_SESSION['documento_verde_return_to']);
-    $egUrl = '../easygn_start_wf_docs/'
-        . '?documentoId=' . (int)$documentoId
-        . '&subvettoreId=' . (int)$subvector
-        . '&from_generate=1'
-        . '&pdf_abs=' . rawurlencode($fullPath);
-    if ($returnToSign !== '') {
-        $egUrl .= '&return_to=' . rawurlencode($returnToSign);
+    $dicPdfBin = '';
+    $pdfRet = $pdf->Output('dichiarazioni.pdf', 'S');
+    if (is_string($pdfRet)) {
+        $pdfPos = strpos($pdfRet, '%PDF');
+        if ($pdfPos !== false) {
+            $dicPdfBin = substr($pdfRet, $pdfPos);
+        }
     }
-    if (function_exists('sc_log_add')) {
-        sc_log_add('PDF_SAVE', '[documentoId=' . (int)$documentoId . '][subvettoreId=' . (int)$subvector . '] redirect EasyGN ' . $egUrl);
+    if ($dicPdfBin === '' && method_exists($pdf, 'getBuffer')) {
+        $pdfBuf = $pdf->getBuffer();
+        if (is_string($pdfBuf)) {
+            $pdfPos = strpos($pdfBuf, '%PDF');
+            if ($pdfPos !== false) {
+                $dicPdfBin = substr($pdfBuf, $pdfPos);
+            }
+        }
     }
-    header('Location: ' . $egUrl);
+    if ($dicPdfBin === '') {
+        die('Generazione PDF dichiarazioni non valida.');
+    }
+    $dicPdfTmp = rtrim(sys_get_temp_dir(), '/\\') . '/dichiarazioni_live_' . (int)$subvector . '.pdf';
+    if (@file_put_contents($dicPdfTmp, $dicPdfBin) === false) {
+        die('Impossibile salvare PDF temporaneo: ' . $dicPdfTmp);
+    }
+    $GLOBALS['dic_pdf_bin'] = $dicPdfBin;
+    $GLOBALS['dic_pdf_tmp'] = $dicPdfTmp;
+    $GLOBALS['dic_pdf_filename'] = (string)$pdfFileName;
+    $GLOBALS['dic_pdf_subvector'] = (int)$subvector;
+    $GLOBALS['dic_pdf_documento_id'] = (int)$documentoId;
+    $_SESSION['dic_pdf_tmp'] = $dicPdfTmp;
+    $_SESSION['dic_pdf_filename'] = (string)$pdfFileName;
+    $_SESSION['dic_pdf_subvector'] = (int)$subvector;
+    $_SESSION['dic_pdf_documento_id'] = (int)$documentoId;
+
+    $quoteSql = function ($v) {
+        return "'" . str_replace("'", "''", (string)$v) . "'";
+    };
+    $baseDirNow = '';
+    $rsBdNow = $this->Db->Execute("SELECT set_value FROM sec_settings WHERE set_name = 'contratti_base_dir' LIMIT 1");
+    if ($rsBdNow !== false && !$rsBdNow->EOF) {
+        $baseDirNow = trim((string)$rsBdNow->fields[0]);
+        $rsBdNow->Close();
+    }
+    if ($baseDirNow === '') {
+        $rsBdNow2 = $this->Db->Execute("SELECT set_value FROM sec_settings WHERE set_name = 'templates_path' LIMIT 1");
+        if ($rsBdNow2 !== false && !$rsBdNow2->EOF) {
+            $baseDirNow = trim((string)$rsBdNow2->fields[0]);
+            $rsBdNow2->Close();
+            if (preg_match('#/templates$#', str_replace('\\', '/', $baseDirNow))) {
+                $baseDirNow = preg_replace('#/templates$#', '', str_replace('\\', '/', $baseDirNow));
+            }
+        }
+    }
+    $baseDirNow = rtrim(str_replace('\\', '/', $baseDirNow), '/');
+    if ($baseDirNow !== '' && $baseDirNow[0] !== '/' && !preg_match('#^[A-Za-z]:/#', $baseDirNow)) {
+        $docRootNow = !empty($_SERVER['DOCUMENT_ROOT']) ? rtrim(str_replace('\\', '/', (string)$_SERVER['DOCUMENT_ROOT']), '/') : '';
+        if ($docRootNow !== '') {
+            $baseDirNow = $docRootNow . '/' . ltrim($baseDirNow, '/');
+        }
+    }
+    if ($baseDirNow === '') {
+        die('Impostare sec_settings.contratti_base_dir o templates_path (stesso path di easygn_start_wf).');
+    }
+    $relNow = basename(str_replace('\\', '/', (string)$pdfFileName));
+    $fullNow = $baseDirNow . '/' . $relNow;
+    if (!is_dir($baseDirNow) && !@mkdir($baseDirNow, 0775, true) && !is_dir($baseDirNow)) {
+        die('Impossibile creare la cartella: ' . $baseDirNow);
+    }
+    if (@file_put_contents($fullNow, $dicPdfBin) === false) {
+        die('Impossibile salvare PDF: ' . $fullNow);
+    }
+    @chmod($fullNow, 0664);
+
+    $docNow = (int)$documentoId;
+    if ($docNow <= 0) {
+        $rsDocNow = $this->Db->Execute("
+            SELECT d.id
+            FROM documenti d
+            INNER JOIN tipi_documento td ON td.id = d.tipo_documento_id
+            WHERE d.subvettore_id = " . (int)$subvector . "
+              AND (td.codice = 'dichiarazione' OR LEFT(COALESCE(td.codice, ''), 14) = 'dichiarazione_' OR ((td.codice IS NULL OR td.codice = '') AND LOWER(td.nome) LIKE '%dichiaraz%'))
+              AND (d.subvettore_autista_id IS NULL OR d.subvettore_autista_id = 0)
+              AND (d.subvettore_mezzo_id IS NULL OR d.subvettore_mezzo_id = 0)
+            ORDER BY d.id
+            LIMIT 1
+        ");
+        if ($rsDocNow !== false && !$rsDocNow->EOF) {
+            $docNow = (int)$rsDocNow->fields[0];
+            $rsDocNow->Close();
+        }
+    }
+    if ($docNow > 0) {
+        $this->Db->Execute("
+            UPDATE documenti
+            SET file = " . $quoteSql($relNow) . ",
+                stato_documento_id = 2,
+                updated_at = NOW()
+            WHERE id = " . (int)$docNow . "
+        ");
+        if (!isset($_SESSION['docs_pdf_abs']) || !is_array($_SESSION['docs_pdf_abs'])) {
+            $_SESSION['docs_pdf_abs'] = array();
+        }
+        $_SESSION['docs_pdf_abs'][$docNow] = $fullNow;
+        if (!isset($_SESSION['docs_pdf_bin']) || !is_array($_SESSION['docs_pdf_bin'])) {
+            $_SESSION['docs_pdf_bin'] = array();
+        }
+        $_SESSION['docs_pdf_bin'][$docNow] = base64_encode($dicPdfBin);
+        if (!isset($_SESSION['docs_pdf_sign']) || !is_array($_SESSION['docs_pdf_sign'])) {
+            $_SESSION['docs_pdf_sign'] = array();
+        }
+        $_SESSION['docs_pdf_sign'][$docNow] = $easygnSignVisuals['vettore'];
+        if (!isset($_SESSION['docs_pdf_generated']) || !is_array($_SESSION['docs_pdf_generated'])) {
+            $_SESSION['docs_pdf_generated'] = array();
+        }
+        $_SESSION['docs_pdf_generated'][$docNow] = time();
+        if (!empty($_SESSION['docs_pdf_force_regen'][$docNow])) {
+            unset($_SESSION['docs_pdf_force_regen'][$docNow]);
+        }
+    }
+
+    $nextNow = (
+        (isset($_GET['next']) && strtolower(trim((string)$_GET['next'])) === 'sign')
+        || (!empty($_SESSION['pdf_next']) && strtolower(trim((string)$_SESSION['pdf_next'])) === 'sign')
+    );
+    if ($nextNow && $docNow > 0) {
+        unset($_SESSION['pdf_next']);
+        $returnToSign = '';
+        if (isset($_GET['return_to']) && trim((string)$_GET['return_to']) !== '') {
+            $returnToSign = preg_replace('/[^a-zA-Z0-9_\\-]/', '', (string)$_GET['return_to']);
+        } elseif (!empty($_SESSION['documento_verde_return_to'])) {
+            $returnToSign = preg_replace('/[^a-zA-Z0-9_\\-]/', '', (string)$_SESSION['documento_verde_return_to']);
+        }
+        unset($_SESSION['documento_verde_return_to']);
+        unset($_SESSION['dichiarazioni_return_to']);
+        $egUrl = '../easygn_start_wf_docs/?documentoId=' . (int)$docNow
+            . '&subvettoreId=' . (int)$subvector
+            . '&from_generate=1&pdf_abs=' . rawurlencode($fullNow);
+        if ($returnToSign !== '') {
+            $egUrl .= '&return_to=' . rawurlencode($returnToSign);
+        }
+        header('Location: ' . $egUrl);
+        exit;
+    }
+    $autoNow = (
+        (isset($_GET['auto_save_pdf']) && strtoupper(trim((string)$_GET['auto_save_pdf'])) === 'S')
+        || (!empty($_SESSION['pdf_auto_save']) && strtoupper(trim((string)$_SESSION['pdf_auto_save'])) === 'S')
+    );
+    $returnNow = '';
+    if ($autoNow) {
+        if (isset($_GET['return_to']) && trim((string)$_GET['return_to']) !== '') {
+            $returnNow = preg_replace('/[^a-zA-Z0-9_\\-]/', '', (string)$_GET['return_to']);
+        } elseif (!empty($_SESSION['documento_verde_return_to'])) {
+            $returnNow = preg_replace('/[^a-zA-Z0-9_\\-]/', '', (string)$_SESSION['documento_verde_return_to']);
+        }
+    }
+    if ($returnNow !== '') {
+        unset($_SESSION['documento_verde_return_to']);
+        unset($_SESSION['dichiarazioni_return_to']);
+        $_SESSION['wizard_flash_msg'] = 'PDF Dichiarazioni generato. Ora puoi firmarlo.';
+        header('Location: ../' . $returnNow . '/?generated=1&documentoId=' . (int)$docNow . '&subvettoreId=' . (int)$subvector);
+        exit;
+    }
+    header('Content-Type: application/pdf');
+    header('Content-Disposition: inline; filename="' . $relNow . '"');
+    echo $dicPdfBin;
     exit;
-}
-
-// Dopo salvataggio wizard (solo se auto_save): torna alla griglia
-$returnTo = '';
-if ($autoSavePdf) {
-    if (isset($_GET['return_to']) && trim((string)$_GET['return_to']) !== '') {
-        $returnTo = preg_replace('/[^a-zA-Z0-9_\\-]/', '', (string)$_GET['return_to']);
-    } elseif (!empty($_SESSION['documento_verde_return_to'])) {
-        $returnTo = preg_replace('/[^a-zA-Z0-9_\\-]/', '', (string)$_SESSION['documento_verde_return_to']);
-    } elseif (!empty($_SESSION['dichiarazioni_return_to'])) {
-        $returnTo = preg_replace('/[^a-zA-Z0-9_\\-]/', '', (string)$_SESSION['dichiarazioni_return_to']);
-    }
-}
-if ($returnTo !== '') {
-    unset($_SESSION['dichiarazioni_return_to']);
-    unset($_SESSION['documento_verde_return_to']);
-    $_SESSION['wizard_flash_msg'] = 'PDF Dichiarazioni generato. Ora puoi firmarlo.';
-    header('Location: ../' . $returnTo . '/?generated=1&documentoId=' . (int)$documentoId . '&subvettoreId=' . (int)$subvector);
-    exit;
-}
-
-header('Content-Type: application/pdf');
-header('Content-Disposition: inline; filename="' . $pdfFileName . '"');
-echo $pdfBin;
-exit;

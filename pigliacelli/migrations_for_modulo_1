@@ -1180,3 +1180,10 @@ ON DUPLICATE KEY UPDATE set_name = set_name;
 
 ALTER TABLE sec_users
     ADD COLUMN IF NOT EXISTS committente_firma_ambito ENUM('tutti', 'quadro', 'appendici') NOT NULL DEFAULT 'tutti';
+
+
+-- Allegato L (medico competente). Database: pigliacelli. Idempotente.
+-- Il ruolo in stampa è fisso: rappresentante legale.
+
+ALTER TABLE subvettori_dichiarazioni
+    ADD COLUMN IF NOT EXISTS medico_competente VARCHAR(255) NULL DEFAULT NULL;

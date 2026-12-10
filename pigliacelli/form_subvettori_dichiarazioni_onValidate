@@ -10,7 +10,7 @@
  * - 7.1 = sì → non chiedere il resto della 7 tranne 7.4
  * - 8.1 = sì → non chiedere il resto della 8 tranne 8.4
  * - 10.1 = sì → non chiedere il resto della 10 tranne 10.4
- * Non obbligatori: fax, sede amministrativa, REN,
+ * Non obbligatori: fax, sede amministrativa, REN, medico competente,
  * N. Albo Gestori è obbligatorio se almeno una categoria ANGA è Sì.
  * attività svolta, presenza sul mercato, nomi, telefoni e cellulari
  * di tutti i responsabili.

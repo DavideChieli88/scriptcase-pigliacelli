@@ -98,9 +98,9 @@ if ($tipoId === 1 && !$hasMark($markerBody, 'tabella_autisti')) {
 }
 if ($missing) {
     $quali = implode(' e ', $missing);
-    sc_alert(
-        'Attenzione: nel testo manca ' . $quali
-        . '. La tabella corrispondente finisce in fondo al PDF. '
-        . 'Inserisci il segnaposto nel punto in cui deve comparire.'
+    sc_error_message(
+        'Nel testo manca ' . $quali
+        . '. Inseriscilo nel punto in cui la tabella deve comparire: senza quel segnaposto il salvataggio non prosegue.'
     );
+    return;
 }

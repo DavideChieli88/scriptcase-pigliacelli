@@ -10,38 +10,52 @@
  * SETUP SC: creare app Report PDF con questo codice in onExecute (o evento PDF).
  */
 
+// Scriptcase spesso svuota $_GET: l'indirizzo di Apri/Firma resta in QUERY_STRING.
+$qsMap = array();
+$rawQs = isset($_SERVER['QUERY_STRING']) ? (string)$_SERVER['QUERY_STRING'] : '';
+if ($rawQs === '' && !empty($_SERVER['REQUEST_URI']) && strpos((string)$_SERVER['REQUEST_URI'], '?') !== false) {
+    $rawQs = substr((string)$_SERVER['REQUEST_URI'], strpos((string)$_SERVER['REQUEST_URI'], '?') + 1);
+}
+if ($rawQs !== '') {
+    parse_str($rawQs, $qsMap);
+}
+$pickId = function ($key) use ($qsMap) {
+    if (isset($_GET[$key]) && (int)$_GET[$key] > 0) {
+        return (int)$_GET[$key];
+    }
+    if (isset($qsMap[$key]) && (int)$qsMap[$key] > 0) {
+        return (int)$qsMap[$key];
+    }
+    if (isset($_POST[$key]) && (int)$_POST[$key] > 0) {
+        return (int)$_POST[$key];
+    }
+    return 0;
+};
+// Indirizzo prima del globale: [subvector] resta spesso quello dell'ultimo vettore aperto.
 $subvector = 0;
-if ((int)[subvector] > 0) {
+foreach (array('subvector', 'subvettoreId', 'subvettore_id', 'subId') as $k) {
+    $picked = $pickId($k);
+    if ($picked > 0) {
+        $subvector = $picked;
+        break;
+    }
+}
+if ($subvector <= 0 && (int)[subvector] > 0) {
     $subvector = (int)[subvector];
 }
 if ($subvector <= 0 && (int)[subvettoreId] > 0) {
     $subvector = (int)[subvettoreId];
 }
-foreach (array('subvector', 'subvettoreId', 'subvettore_id', 'subId') as $k) {
-    if ($subvector > 0) {
-        break;
-    }
-    if (isset($_GET[$k]) && (int)$_GET[$k] > 0) {
-        $subvector = (int)$_GET[$k];
-    } elseif (isset($_POST[$k]) && (int)$_POST[$k] > 0) {
-        $subvector = (int)$_POST[$k];
-    } elseif (isset($_REQUEST[$k]) && (int)$_REQUEST[$k] > 0) {
-        $subvector = (int)$_REQUEST[$k];
-    }
-}
 
 // GET/REQUEST prima del globale SC: [documentoId] resta spesso sporco da form_documenti_wizard
-$documentoId = 0;
-if (isset($_GET['documentoId']) && (int)$_GET['documentoId'] > 0) {
-    $documentoId = (int)$_GET['documentoId'];
-} elseif (isset($_REQUEST['documentoId']) && (int)$_REQUEST['documentoId'] > 0) {
-    $documentoId = (int)$_REQUEST['documentoId'];
-} elseif ((int)[documentoId] > 0) {
+$documentoId = $pickId('documentoId');
+if ($documentoId <= 0 && (int)[documentoId] > 0) {
     $documentoId = (int)[documentoId];
 }
 
-if ($subvector <= 0) {
-    die('Parametro subvettoreId mancante.');
+// Anagrafica solo dal documento aperto. [subvector] in sessione non si usa.
+if ($documentoId <= 0) {
+    die('placeholder_docs_firma: documentoId mancante. Aprire il documento dalla riga.');
 }
 
 $pdf = $this->Pdf;
@@ -65,46 +79,39 @@ if (method_exists($pdf, 'getNumPages') && method_exists($pdf, 'deletePage')) {
 
 $rs = $this->Db->Execute("
     SELECT
-        COALESCE(ragione_sociale, ''),
-        COALESCE(piva, ''),
-        COALESCE(cod_fiscale, ''),
-        COALESCE(nome_rappresentante, ''),
-        COALESCE(cognome_rappresentante, ''),
-        COALESCE(sede_citta, ''),
-        COALESCE(sede_prov, '')
-    FROM subvettori
-    WHERE id = " . (int)$subvector . "
+        d.subvettore_id,
+        COALESCE(td.nome, 'Documento'),
+        COALESCE(s.ragione_sociale, ''),
+        COALESCE(s.piva, ''),
+        COALESCE(s.cod_fiscale, ''),
+        COALESCE(s.nome_rappresentante, ''),
+        COALESCE(s.cognome_rappresentante, ''),
+        COALESCE(s.sede_citta, ''),
+        COALESCE(s.sede_prov, '')
+    FROM documenti d
+    INNER JOIN subvettori s ON s.id = d.subvettore_id
+    INNER JOIN tipi_documento td ON td.id = d.tipo_documento_id
+    WHERE d.id = " . (int)$documentoId . "
     LIMIT 1
 ");
 if ($rs === false || $rs->EOF) {
-    die('Subvettore non trovato: ' . (int)$subvector);
+    die('Documento non trovato: ' . (int)$documentoId);
 }
-$ragione = trim((string)$rs->fields[0]);
-$piva = trim((string)$rs->fields[1]);
-$cf = trim((string)$rs->fields[2]);
-$nomeR = trim((string)$rs->fields[3]);
-$cognomeR = trim((string)$rs->fields[4]);
-$citta = trim((string)$rs->fields[5]);
-$prov = trim((string)$rs->fields[6]);
+$subvector = (int)$rs->fields[0];
+$tipoNome = trim((string)$rs->fields[1]);
+if ($tipoNome === '') {
+    $tipoNome = 'Documento';
+}
+$ragione = trim((string)$rs->fields[2]);
+$piva = trim((string)$rs->fields[3]);
+$cf = trim((string)$rs->fields[4]);
+$nomeR = trim((string)$rs->fields[5]);
+$cognomeR = trim((string)$rs->fields[6]);
+$citta = trim((string)$rs->fields[7]);
+$prov = trim((string)$rs->fields[8]);
 $rs->Close();
-
-$tipoNome = 'Documento';
-if ($documentoId > 0) {
-    $rsDoc = $this->Db->Execute("
-        SELECT COALESCE(td.nome, 'Documento')
-        FROM documenti d
-        INNER JOIN tipi_documento td ON td.id = d.tipo_documento_id
-        WHERE d.id = " . (int)$documentoId . "
-          AND d.subvettore_id = " . (int)$subvector . "
-        LIMIT 1
-    ");
-    if ($rsDoc !== false && !$rsDoc->EOF) {
-        $tipoNome = trim((string)$rsDoc->fields[0]);
-        if ($tipoNome === '') {
-            $tipoNome = 'Documento';
-        }
-        $rsDoc->Close();
-    }
+if ($subvector <= 0) {
+    die('Documento ' . (int)$documentoId . ' senza subvettore.');
 }
 
 $legale = trim($nomeR . ' ' . $cognomeR);

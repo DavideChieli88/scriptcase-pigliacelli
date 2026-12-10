@@ -80,8 +80,7 @@ if ($mod === 'upload') {
     {stato_documento_id} = 1;
 } elseif ($file !== '') {
     if ($mod === 'firma') {
-        $boxesBi = trim((string){sign_boxes_json});
-        {stato_documento_id} = (strpos($boxesBi, 'page') !== false) ? 5 : 9;
+        {stato_documento_id} = 9;
     } else {
         {stato_documento_id} = 4;
     }

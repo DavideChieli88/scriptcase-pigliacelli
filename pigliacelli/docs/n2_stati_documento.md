@@ -11,23 +11,23 @@ Tabella lookup: **`stato_documenti`** (FK `documenti.stato_documento_id`).
 | 2 | Caricato | upload subv / wizard (modalita=upload) |
 | 3 | Da revisionare | correzione ops |
 | 4 | Da visionare | N2 `modalita=visione` + PDF |
-| 5 | Da firmare | N2 `modalita=firma` + PDF + riquadro (`page` in `sign_boxes_json`) |
+| 5 | Da firmare | solo **Salva e invia** (mail e notifica). Salva, anche con i riquadri, resta 9 |
 | 6 | Visionato | dopo presa visione |
 | 7 | Firmato | dopo EasyGN / webhook (`modalita=firma`) |
 | 8 | Firma rifiutata | EasyGN refused/rejected/declined (e stati analoghi). Il PDF resta. Stato definitivo: non si rifirma |
-| 9 | Bozza | N2 `modalita=firma` + PDF, senza riquadri. Non si firma e il subvettore non la vede |
+| 9 | Bozza | N2 `modalita=firma` + PDF, con o senza riquadri, finché non si preme Salva e invia |
 
 ## Transizioni N2
 
 ```text
 (no file) 1
    +PDF visione → 4 → presa visione → 6
-   +PDF firma senza riquadri → 9 Bozza
-   +riquadri                 → 5 → EasyGN ok  → 7
-                                    rifiuto    → 8 (definitivo)
+   +PDF firma (Salva, anche con riquadri) → 9 Bozza
+   +Salva e invia (mail e notifica)       → 5 → EasyGN ok  → 7
+                                               rifiuto    → 8 (definitivo)
 ```
 
-Lo stato 9 è la riga `stato_documenti`. Le grid staff lo mostrano con la lookup, senza un campo etichetta. Salvare i riquadri, o **Salva e invia**, porta la firma a 5. 6, 7 e 8 non vengono ribassati. Il webhook non firma una bozza: agisce solo sullo stato 5.
+Lo stato 9 è la riga `stato_documenti`. Le grid staff lo mostrano con la lookup, senza un campo etichetta. Solo **Salva e invia** porta la firma a 5. 6, 7 e 8 non vengono ribassati. Il webhook non firma una bozza: agisce solo sullo stato 5.
 
 Il firmatario rifiuta dentro EasyGN. Non c'è un pulsante Rifiuta nel portale e non si può rimettere in firma.
 Nel blank pubblicato `web_hook_firma`, `webhook_handle_documento_member_callback` e `webhook_handle_documento_procedure_callback` chiamano `webhook_mark_documento_firma_rifiutata`: solo `modalita=firma` ancora in stato 5 diventa 8.

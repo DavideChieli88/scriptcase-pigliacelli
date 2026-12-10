@@ -9,11 +9,11 @@
  */
 
 $subId = 0;
-if (isset([subvettoreId]) && (int)[subvettoreId] > 0) {
-    $subId = (int)[subvettoreId];
-}
-if ($subId <= 0 && isset({d.subvettore_id}) && (int){d.subvettore_id} > 0) {
+if (isset({d.subvettore_id}) && (int){d.subvettore_id} > 0) {
     $subId = (int){d.subvettore_id};
+}
+if ($subId <= 0 && isset([subvettoreId]) && (int)[subvettoreId] > 0) {
+    $subId = (int)[subvettoreId];
 }
 
 $documentoId = 0;
@@ -31,29 +31,8 @@ if (isset({td_nome}) && trim((string){td_nome}) !== '') {
     $tipoNome = trim((string){td_nome});
 }
 
-if ($documentoId > 0 && $subId > 0) {
+if ($documentoId > 0) {
     sc_lookup(rsOpenChk, "
-        SELECT d.id, d.tipo_documento_id, COALESCE(td.nome, '')
-        FROM documenti d
-        INNER JOIN tipi_documento td ON td.id = d.tipo_documento_id
-        WHERE d.id = $documentoId
-          AND d.subvettore_id = $subId
-          AND COALESCE(td.is_readonly, 0) = 1
-        LIMIT 1
-    ", 'pigliacelli');
-    if (empty({rsOpenChk[0][0]})) {
-        $documentoId = 0;
-    } else {
-        $documentoId = (int){rsOpenChk[0][0]};
-        if ($tipoDocumentoId <= 0) {
-            $tipoDocumentoId = (int){rsOpenChk[0][1]};
-        }
-        if ($tipoNome === '') {
-            $tipoNome = trim((string){rsOpenChk[0][2]});
-        }
-    }
-} elseif ($documentoId > 0) {
-    sc_lookup(rsOpenChk2, "
         SELECT d.id, d.subvettore_id, d.tipo_documento_id, COALESCE(td.nome, '')
         FROM documenti d
         INNER JOIN tipi_documento td ON td.id = d.tipo_documento_id
@@ -61,18 +40,18 @@ if ($documentoId > 0 && $subId > 0) {
           AND COALESCE(td.is_readonly, 0) = 1
         LIMIT 1
     ", 'pigliacelli');
-    if (empty({rsOpenChk2[0][0]})) {
+    if (empty({rsOpenChk[0][0]})) {
         $documentoId = 0;
     } else {
-        $documentoId = (int){rsOpenChk2[0][0]};
-        if ($subId <= 0) {
-            $subId = (int){rsOpenChk2[0][1]};
+        $documentoId = (int){rsOpenChk[0][0]};
+        if ((int){rsOpenChk[0][1]} > 0) {
+            $subId = (int){rsOpenChk[0][1]};
         }
         if ($tipoDocumentoId <= 0) {
-            $tipoDocumentoId = (int){rsOpenChk2[0][2]};
+            $tipoDocumentoId = (int){rsOpenChk[0][2]};
         }
         if ($tipoNome === '') {
-            $tipoNome = trim((string){rsOpenChk2[0][3]});
+            $tipoNome = trim((string){rsOpenChk[0][3]});
         }
     }
 }

@@ -296,7 +296,7 @@ if ($docId > 0) {
 
 if ($docId > 0 && $file !== '') {
     if ($mod === 'firma') {
-        $statoN2 = (strpos($boxes, 'page') !== false) ? 5 : 9;
+        $statoN2 = 9;
     } else {
         $statoN2 = 4;
     }

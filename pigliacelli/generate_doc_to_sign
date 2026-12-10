@@ -7,29 +7,58 @@
  * oppure gia' in sessione (docs_pdf_bin).
  */
 
+$qsMap = array();
+$rawQs = isset($_SERVER['QUERY_STRING']) ? (string)$_SERVER['QUERY_STRING'] : '';
+if ($rawQs === '' && !empty($_SERVER['REQUEST_URI']) && strpos((string)$_SERVER['REQUEST_URI'], '?') !== false) {
+    $rawQs = substr((string)$_SERVER['REQUEST_URI'], strpos((string)$_SERVER['REQUEST_URI'], '?') + 1);
+}
+if ($rawQs !== '') {
+    parse_str($rawQs, $qsMap);
+}
+$pickId = function ($key) use ($qsMap) {
+    if (isset($_GET[$key]) && (int)$_GET[$key] > 0) {
+        return (int)$_GET[$key];
+    }
+    if (isset($qsMap[$key]) && (int)$qsMap[$key] > 0) {
+        return (int)$qsMap[$key];
+    }
+    if (isset($_POST[$key]) && (int)$_POST[$key] > 0) {
+        return (int)$_POST[$key];
+    }
+    return 0;
+};
+
 $subId = 0;
-if (isset($_GET['subvettoreId']) && (int)$_GET['subvettoreId'] > 0) {
-    $subId = (int)$_GET['subvettoreId'];
-} elseif (isset($_GET['subvector']) && (int)$_GET['subvector'] > 0) {
-    $subId = (int)$_GET['subvector'];
-} elseif ((int)[subvettoreId] > 0) {
+foreach (array('subvettoreId', 'subvector', 'subvettore_id', 'subId') as $k) {
+    $picked = $pickId($k);
+    if ($picked > 0) {
+        $subId = $picked;
+        break;
+    }
+}
+if ($subId <= 0 && (int)[subvettoreId] > 0) {
     $subId = (int)[subvettoreId];
-} elseif ((int)[subvector] > 0) {
+}
+if ($subId <= 0 && (int)[subvector] > 0) {
     $subId = (int)[subvector];
 }
 
-$documentoId = 0;
-if (isset($_GET['documentoId']) && (int)$_GET['documentoId'] > 0) {
-    $documentoId = (int)$_GET['documentoId'];
-} elseif ((int)[documentoId] > 0) {
+$documentoId = $pickId('documentoId');
+if ($documentoId <= 0 && (int)[documentoId] > 0) {
     $documentoId = (int)[documentoId];
-} elseif (!empty($_SESSION['documentoId']) && (int)$_SESSION['documentoId'] > 0) {
+} elseif ($documentoId <= 0 && !empty($_SESSION['documentoId']) && (int)$_SESSION['documentoId'] > 0) {
     $documentoId = (int)$_SESSION['documentoId'];
 }
 
 $returnTo = 'grid_documenti_to_sign_wizard';
+$returnRaw = '';
 if (isset($_GET['return_to']) && trim((string)$_GET['return_to']) !== '') {
-    $cand = preg_replace('/[^a-zA-Z0-9_\\-]/', '', (string)$_GET['return_to']);
+    $returnRaw = (string)$_GET['return_to'];
+} elseif (isset($qsMap['return_to']) && trim((string)$qsMap['return_to']) !== '') {
+    $returnRaw = (string)$qsMap['return_to'];
+}
+if ($returnRaw !== '') {
+    $cand = preg_replace('/[^a-zA-Z0-9_\\-]/', '', $returnRaw);
     if ($cand !== '') {
         $returnTo = $cand;
     }
@@ -37,14 +66,10 @@ if (isset($_GET['return_to']) && trim((string)$_GET['return_to']) !== '') {
 
 $forceRegen = (
     (isset($_GET['force']) && (int)$_GET['force'] === 1)
+    || (isset($qsMap['force']) && (int)$qsMap['force'] === 1)
     || (isset($_REQUEST['force']) && (int)$_REQUEST['force'] === 1)
     || ($documentoId > 0 && !empty($_SESSION['docs_pdf_force_regen'][$documentoId]))
 );
-
-if ($subId <= 0) {
-    sc_error_message('subvettoreId mancante');
-    sc_error_exit();
-}
 
 $tipoNome = '';
 $tipoCodice = '';
@@ -53,24 +78,33 @@ if ($documentoId > 0) {
     sc_lookup(rsGenVerdeDoc, "
         SELECT
             d.id,
+            d.subvettore_id,
             COALESCE(td.nome, ''),
             COALESCE(d.file, ''),
             COALESCE(td.codice, '')
         FROM documenti d
         INNER JOIN tipi_documento td ON td.id = d.tipo_documento_id
         WHERE d.id = $documentoId
-          AND d.subvettore_id = $subId
           AND COALESCE(td.is_readonly, 0) = 1
         LIMIT 1
     ", 'pigliacelli');
     if (!empty({rsGenVerdeDoc[0][0]})) {
         $documentoId = (int){rsGenVerdeDoc[0][0]};
-        $tipoNome = trim((string){rsGenVerdeDoc[0][1]});
-        $fileVal = trim((string){rsGenVerdeDoc[0][2]});
-        $tipoCodice = strtolower(trim((string){rsGenVerdeDoc[0][3]}));
+        $docSub = (int){rsGenVerdeDoc[0][1]};
+        if ($docSub > 0) {
+            $subId = $docSub;
+        }
+        $tipoNome = trim((string){rsGenVerdeDoc[0][2]});
+        $fileVal = trim((string){rsGenVerdeDoc[0][3]});
+        $tipoCodice = strtolower(trim((string){rsGenVerdeDoc[0][4]}));
     } else {
         $documentoId = 0;
     }
+}
+
+if ($subId <= 0) {
+    sc_error_message('subvettoreId mancante');
+    sc_error_exit();
 }
 
 [subvector] = $subId;
@@ -82,6 +116,8 @@ $_SESSION['documentoId'] = $documentoId;
 
 $nextSign = false;
 if (isset($_GET['next']) && strtolower(trim((string)$_GET['next'])) === 'sign') {
+    $nextSign = true;
+} elseif (isset($qsMap['next']) && strtolower(trim((string)$qsMap['next'])) === 'sign') {
     $nextSign = true;
 } elseif (!empty($_SESSION['pdf_next']) && strtolower(trim((string)$_SESSION['pdf_next'])) === 'sign') {
     $nextSign = true;

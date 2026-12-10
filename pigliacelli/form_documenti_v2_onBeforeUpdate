@@ -77,20 +77,9 @@ if ($mod === 'visione' || $mod === 'firma') {
     if ($file !== '') {
         if ($statoNow !== 6 && $statoNow !== 7 && $statoNow !== 8) {
             if ($mod === 'firma') {
-                $boxesBu = trim((string){sign_boxes_json});
                 $docIdBu = isset({id}) ? (int){id} : 0;
-                if (strpos($boxesBu, 'page') === false && $docIdBu > 0) {
-                    sc_lookup(rsV2BoxBu, "
-                        SELECT TRIM(COALESCE(sign_boxes_json, ''))
-                        FROM documenti
-                        WHERE id = $docIdBu
-                        LIMIT 1
-                    ", 'pigliacelli');
-                    if (isset({rsV2BoxBu[0][0]})) {
-                        $boxesBu = trim((string){rsV2BoxBu[0][0]});
-                    }
-                }
-                {stato_documento_id} = (strpos($boxesBu, 'page') !== false) ? 5 : 9;
+                $invioBu = ($docIdBu > 0 && !empty($_SESSION['docs_firma_invio'][$docIdBu]));
+                {stato_documento_id} = $invioBu ? 5 : 9;
             } else {
                 {stato_documento_id} = 4;
             }
