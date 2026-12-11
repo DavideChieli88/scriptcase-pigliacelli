@@ -466,6 +466,7 @@ if ({ds} !== false) {
                 'message' => $messaggioSub,
                 'to'      => $login,
                 'from'    => $fromDoc,
+                'link'    => 'grid_documenti_subvectors',
             );
         } else {
             sc_log_add('MAIL_DOCS_EXPIRE', "notifica SC sub SKIP doc=$documento_id login vuoto");
@@ -477,6 +478,7 @@ if ({ds} !== false) {
                 'message' => $messaggioOp,
                 'to'      => implode(';', $operatorLogins),
                 'from'    => $fromDoc,
+                'link'    => 'grid_documenti',
             );
         }
         foreach ($expNotifBatch as $expNotif) {
@@ -487,7 +489,7 @@ if ({ds} !== false) {
                     'destiny_type' => 'user',
                     'to'           => $expNotif['to'],
                     'from'         => $expNotif['from'],
-                    'link'         => '',
+                    'link'         => $expNotif['link'],
                     'dtexpire'     => $notifyExpire,
                     'profile'      => $notifyProfile,
                 ));

@@ -55,6 +55,7 @@ if ($htmlForm !== '' && strlen($htmlForm) >= 50 && isset($this->Db) && is_object
 if (session_status() !== PHP_SESSION_ACTIVE) {
     @session_start();
 }
+unset($_SESSION['bpf_open_tipo_id']);
 $_SESSION['bpf_open_template_id'] = (int)$tplId;
 
 sc_commit_trans('pigliacelli');

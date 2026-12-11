@@ -123,7 +123,112 @@ if ($rsTpl !== false) {
     $rsTpl->Close();
 }
 
+$tplMaster = '';
+if ($documentoId > 0 || $subvector > 0) {
+    $whereMaster = ($documentoId > 0)
+        ? ('d.id = ' . (int)$documentoId)
+        : (
+            'd.subvettore_id = ' . (int)$subvector . "
+              AND (
+                    td.codice = 'manuale_vettore'
+                 OR LEFT(COALESCE(td.codice, ''), 16) = 'manuale_vettore_'
+              )"
+        );
+    $rsMaster = $this->Db->Execute("
+        SELECT TRIM(COALESCE(td.template_pdf, ''))
+        FROM documenti d
+        INNER JOIN tipi_documento td ON td.id = d.tipo_documento_id
+        WHERE $whereMaster
+        ORDER BY d.id
+        LIMIT 1
+    ");
+    if ($rsMaster !== false && !$rsMaster->EOF) {
+        $tplMaster = trim((string)$rsMaster->fields[0]);
+        $rsMaster->Close();
+    }
+}
+
 $tplPath = '';
+if ($tplMaster !== '') {
+    $tplBase = basename(str_replace('\\', '/', $tplMaster));
+    $normKey = function ($name) {
+        $name = strtolower(basename(str_replace('\\', '/', (string)$name)));
+        $name = preg_replace('/[^a-z0-9]+/', '', $name);
+        return $name;
+    };
+    $wanted = $normKey($tplBase);
+    $masterDirs = array();
+    $wsRoots = array(
+        '/opt/Scriptcase/v9-php82/wwwroot/scriptcase/app/pigliacelli_workspace',
+        '/opt/Scriptcase/v9-php81/wwwroot/scriptcase/app/pigliacelli_workspace',
+        '/opt/Scriptcase/v9-php82/wwwroot/scriptcase',
+        '/opt/Scriptcase/v9-php81/wwwroot/scriptcase',
+    );
+    if (!empty($_SERVER['SCRIPT_FILENAME'])) {
+        array_unshift($wsRoots, dirname(dirname((string)$_SERVER['SCRIPT_FILENAME'])));
+    }
+    foreach ($wsRoots as $root) {
+        $root = rtrim(str_replace('\\', '/', (string)$root), '/');
+        if ($root === '') {
+            continue;
+        }
+        $masterDirs[] = $root . '/_lib/file/doc/grid_template_doc_wizard';
+        $masterDirs[] = $root . '/_lib/file/doc/form_template_doc_wizard';
+        $masterDirs[] = $root . '/file/doc/grid_template_doc_wizard';
+        $masterDirs[] = $root . '/file/doc/form_template_doc_wizard';
+        $masterDirs[] = $root . '/_lib/file/doc';
+        $masterDirs[] = $root . '/file/doc';
+    }
+    if ($tplMaster[0] === '/' && is_readable($tplMaster)) {
+        $headAbs = @file_get_contents($tplMaster, false, null, 0, 4);
+        if ($headAbs === '%PDF') {
+            $tplPath = $tplMaster;
+        }
+    }
+    if ($tplPath === '') {
+        $variants = array($tplBase, str_replace(' ', '_', $tplBase));
+        foreach ($masterDirs as $dir) {
+            $dir = rtrim($dir, '/');
+            if (!is_dir($dir)) {
+                continue;
+            }
+            foreach ($variants as $variant) {
+                $try = $dir . '/' . $variant;
+                if (is_readable($try)) {
+                    $headTry = @file_get_contents($try, false, null, 0, 4);
+                    if ($headTry === '%PDF') {
+                        $tplPath = $try;
+                        break 2;
+                    }
+                }
+            }
+            $list = @scandir($dir);
+            if (!is_array($list)) {
+                continue;
+            }
+            foreach ($list as $entry) {
+                if ($entry === '.' || $entry === '..') {
+                    continue;
+                }
+                $entryKey = $normKey($entry);
+                if ($wanted === '' || ($entryKey !== $wanted && substr($entryKey, -strlen($wanted)) !== $wanted)) {
+                    continue;
+                }
+                $try = $dir . '/' . $entry;
+                $headTry = @file_get_contents($try, false, null, 0, 4);
+                if ($headTry === '%PDF') {
+                    $tplPath = $try;
+                    break 2;
+                }
+            }
+        }
+    }
+    if ($tplPath === '') {
+        die('Template del manuale non trovato: ' . $tplBase);
+    }
+}
+
+if ($tplPath === '') {
 foreach ($tplRoots as $root) {
     $root = rtrim(str_replace('\\', '/', (string)$root), '/');
     if ($root === '') {
@@ -139,6 +244,7 @@ foreach ($tplRoots as $root) {
             }
         }
     }
+}
 }
 if ($tplPath === '') {
     die('Manuale del Vettore non trovato. Copiare manuale_vettore.pdf in templates_path.');

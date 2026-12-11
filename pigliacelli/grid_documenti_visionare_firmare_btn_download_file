@@ -1,0 +1,49 @@
+/**
+ * grid_documenti_visionare_firmare → Action Bar download_file (PHP)
+ *
+ * PDF originale. onRecord lo mostra se c'è il file e il documento non è Firmato
+ * (anche Visionato). Il Firmato resta su btn_firmato.
+ */
+
+$documentoId = (int){id};
+
+if ($documentoId <= 0) {
+    sc_error_message('Documento non valido.');
+    return;
+}
+
+sc_lookup(rsVfDocFile, "
+    SELECT
+        TRIM(COALESCE(file, '')),
+        COALESCE(firmato_il, ''),
+        COALESCE(stato_documento_id, 0)
+    FROM documenti
+    WHERE id = $documentoId
+    LIMIT 1
+", 'pigliacelli');
+
+if ({rsVfDocFile} === false || !isset({rsVfDocFile[0][0]})) {
+    sc_error_message('Documento non trovato.');
+    return;
+}
+
+$file = trim((string){rsVfDocFile[0][0]});
+$firmatoIl = trim((string){rsVfDocFile[0][1]});
+$statoId = (int){rsVfDocFile[0][2]};
+$firmato = (
+    $firmatoIl !== ''
+    && strcasecmp($firmatoIl, 'null') !== 0
+    && strpos($firmatoIl, '0000-00-00') !== 0
+);
+
+if ($file === '') {
+    sc_error_message('Nessun file allegato al documento.');
+    return;
+}
+if ($firmato || $statoId === 7) {
+    sc_error_message('Per il documento firmato usa il download EasyGN.');
+    return;
+}
+
+[documentoId] = $documentoId;
+sc_redir('download_document_file', documentoId=[documentoId], '_blank');

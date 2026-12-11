@@ -17,8 +17,10 @@ if ($subId <= 0 && isset([subvettoreId]) && (int)[subvettoreId] > 0) {
 }
 
 $documentoId = 0;
+$docIdIn = 0;
 if (isset({d.id}) && (int){d.id} > 0) {
     $documentoId = (int){d.id};
+    $docIdIn = $documentoId;
 }
 
 $tipoDocumentoId = 0;
@@ -78,6 +80,23 @@ if ($documentoId <= 0 && $subId > 0 && $tipoDocumentoId > 0) {
 }
 
 if ($documentoId <= 0 || $subId <= 0) {
+    if ($docIdIn > 0) {
+        sc_lookup(rsOpenFlag, "
+            SELECT COALESCE(td.is_readonly, 0), COALESCE(td.codice, '')
+            FROM documenti d
+            INNER JOIN tipi_documento td ON td.id = d.tipo_documento_id
+            WHERE d.id = $docIdIn
+            LIMIT 1
+        ", 'pigliacelli');
+        if (isset({rsOpenFlag[0][0]}) && (int){rsOpenFlag[0][0]} !== 1) {
+            sc_ajax_message(
+                'Il tipo ' . trim((string){rsOpenFlag[0][1]})
+                . ' non è un documento verde (is_readonly=0). '
+                . 'Il salvataggio del template non deve azzerare quel flag: rimettilo a 1.'
+            );
+            sc_error_exit();
+        }
+    }
     sc_ajax_message('Documento non identificato. Controllare campi {d.id} e [subvettoreId].');
     sc_error_exit();
 }

@@ -580,7 +580,7 @@ if ($notifyLogin !== '' && $notifyFrom !== '') {
             'destiny_type' => 'user',
             'to'           => $notifyLogin,
             'from'         => $notifyFrom,
-            'link'         => '',
+            'link'         => 'grid_documenti_subvectors',
             'dtexpire'     => $notifyExpire,
             'profile'      => 'Pigliacelli_Notifications',
         ));

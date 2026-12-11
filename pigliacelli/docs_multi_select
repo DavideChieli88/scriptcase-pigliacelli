@@ -668,7 +668,7 @@ if (!function_exists('docs_multi_send_batch_summary')) {
                     'destiny_type' => 'user',
                     'to'           => $notifyLogin,
                     'from'         => $notifyFrom,
-                    'link'         => '',
+                    'link'         => 'grid_documenti_subvectors',
                     'dtexpire'     => date('Y-m-d H:i:s', strtotime('+30 days')),
                     'profile'      => 'Pigliacelli_Notifications',
                 ));
@@ -920,7 +920,7 @@ if (!function_exists('docs_multi_process_after_insert')) {
                     'destiny_type' => 'user',
                     'to'           => $notifyLogin,
                     'from'         => $notifyFrom,
-                    'link'         => '',
+                    'link'         => 'grid_documenti_subvectors',
                     'dtexpire'     => $notifyExpire,
                     'profile'      => 'Pigliacelli_Notifications',
                 ));

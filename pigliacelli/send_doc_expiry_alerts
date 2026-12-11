@@ -601,6 +601,7 @@ if ({dsDea} === false) {
                     'message' => $mails['textSub'],
                     'to'      => $login,
                     'from'    => $notifyFrom,
+                    'link'    => 'grid_documenti_subvectors',
                 );
             } elseif ($sendSub && $login === '') {
                 sc_log_add('MAIL_DOCS_ALERT', "notif sub SKIP doc=$documento_id — login documento vuoto");
@@ -612,6 +613,7 @@ if ({dsDea} === false) {
                     'message' => $mails['textOp'],
                     'to'      => implode(';', $operatorLogins),
                     'from'    => $notifyFrom,
+                    'link'    => 'grid_documenti',
                 );
             }
             foreach ($deaNotifBatch as $deaNotif) {
@@ -622,7 +624,7 @@ if ({dsDea} === false) {
                         'destiny_type' => 'user',
                         'to'           => $deaNotif['to'],
                         'from'         => $deaNotif['from'],
-                        'link'         => '',
+                        'link'         => $deaNotif['link'],
                         'dtexpire'     => $notifyExpire,
                         'profile'      => $notifyProfile,
                     ));

@@ -114,6 +114,103 @@ if ($subvector <= 0) {
     die('Documento ' . (int)$documentoId . ' senza subvettore.');
 }
 
+$servingTemplate = false;
+$templateBoxes = '';
+$pdfBin = '';
+$rsTplDoc = $this->Db->Execute("
+    SELECT
+        LOWER(TRIM(COALESCE(td.codice, ''))),
+        TRIM(COALESCE(td.template_pdf, '')),
+        COALESCE(td.sign_boxes_json, ''),
+        TRIM(COALESCE(d.firmato_il, '')),
+        COALESCE(d.stato_documento_id, 0)
+    FROM documenti d
+    INNER JOIN tipi_documento td ON td.id = d.tipo_documento_id
+    WHERE d.id = " . (int)$documentoId . "
+    LIMIT 1
+");
+if ($rsTplDoc !== false && !$rsTplDoc->EOF) {
+    $tplCodice = strtolower(trim((string)$rsTplDoc->fields[0]));
+    $tplName = trim((string)$rsTplDoc->fields[1]);
+    $templateBoxes = (string)$rsTplDoc->fields[2];
+    $firmatoRaw = trim((string)$rsTplDoc->fields[3]);
+    $statoDoc = (int)$rsTplDoc->fields[4];
+    $rsTplDoc->Close();
+    $docFirmato = (
+        ($firmatoRaw !== '' && stripos($firmatoRaw, '0000-00-00') !== 0)
+        || $statoDoc === 7
+    );
+    if ($tplName !== '' && $docFirmato) {
+        die('Documento già firmato: il template non sostituisce il PDF.');
+    }
+    if ($tplName !== '') {
+        $tplBase = basename(str_replace('\\', '/', $tplName));
+        $tplDirs = array();
+        $tplRoots = array();
+        if (!empty($_SERVER['SCRIPT_FILENAME'])) {
+            $tplRoots[] = dirname(dirname((string)$_SERVER['SCRIPT_FILENAME']));
+        }
+        $tplRoots[] = '/opt/Scriptcase/v9-php82/wwwroot/scriptcase/app/pigliacelli_workspace';
+        $tplRoots[] = '/opt/Scriptcase/v9-php81/wwwroot/scriptcase/app/pigliacelli_workspace';
+        foreach ($tplRoots as $root) {
+            $root = rtrim(str_replace('\\', '/', (string)$root), '/');
+            if ($root === '') {
+                continue;
+            }
+            $tplDirs[] = $root . '/_lib/file/doc';
+            $tplDirs[] = $root . '/_lib/file/doc/grid_template_doc_wizard';
+            $tplDirs[] = $root . '/_lib/file/doc/form_template_doc_wizard';
+        }
+        $tplPath = '';
+        if ($tplName[0] === '/' && is_readable($tplName)) {
+            $headAbs = @file_get_contents($tplName, false, null, 0, 4);
+            if ($headAbs === '%PDF') {
+                $tplPath = $tplName;
+            }
+        }
+        if ($tplPath === '') {
+            foreach ($tplDirs as $dir) {
+                $try = $dir . '/' . $tplBase;
+                if (is_readable($try)) {
+                    $headTry = @file_get_contents($try, false, null, 0, 4);
+                    if ($headTry === '%PDF') {
+                        $tplPath = $try;
+                        break;
+                    }
+                }
+                if (is_dir($dir)) {
+                    $matches = @glob($dir . '/*' . $tplBase);
+                    if (!empty($matches)) {
+                        foreach ($matches as $match) {
+                            $headMatch = @file_get_contents($match, false, null, 0, 4);
+                            if ($headMatch === '%PDF') {
+                                $tplPath = $match;
+                                break 2;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if ($tplPath === '') {
+            die('Template PDF non trovato per ' . $tplCodice . ': ' . $tplBase);
+        }
+        $nextSignTpl = (
+            (isset($_GET['next']) && strtolower(trim((string)$_GET['next'])) === 'sign')
+            || (!empty($_SESSION['pdf_next']) && strtolower(trim((string)$_SESSION['pdf_next'])) === 'sign')
+        );
+        $firmaDaTemplate = ($tplCodice === 'informativa_privacy' || $tplCodice === 'codice_etico_231');
+        if ($nextSignTpl && $firmaDaTemplate && strpos($templateBoxes, 'page') === false) {
+            die('Posiziona le firme sul template prima di firmare (' . $tplCodice . ').');
+        }
+        $pdfBin = (string)@file_get_contents($tplPath);
+        if (strncmp($pdfBin, '%PDF', 4) !== 0) {
+            die('Template PDF non valido: ' . $tplPath);
+        }
+        $servingTemplate = true;
+    }
+}
+
 $legale = trim($nomeR . ' ' . $cognomeR);
 if ($legale === '') {
     $legale = 'Legale rappresentante';
@@ -136,6 +233,7 @@ if ($documentoId > 0) {
     $pdfBaseName = 'docverde_' . (int)$documentoId . '_' . $slugTipo . '_' . date('Y-m-d');
 }
 $pdfFileName = $pdfBaseName . '.pdf';
+if (!$servingTemplate) {
 $pdf->SetTitle($pdfBaseName);
 $pdf->SetCreator('Pigliacelli');
 $pdf->SetAuthor('Autotrasporti Pigliacelli S.p.A.');
@@ -246,6 +344,7 @@ $pdf->Line(18, 280, 18 + $cw, 280);
 $pdf->SetFont('helvetica', 'I', 8);
 $pdf->SetTextColor(100, 100, 100);
 $pdf->Cell($cw, 5, 'Autotrasporti Pigliacelli S.p.A. — Via S. Anna 80, 03029 Veroli (FR)', 0, 1, 'L');
+}
 
 $autoSavePdf = (
     (isset($_SESSION['pdf_auto_save']) && strtoupper(trim((string)$_SESSION['pdf_auto_save'])) === 'S') ||
@@ -254,7 +353,7 @@ $autoSavePdf = (
     (isset($_REQUEST['auto_save_pdf']) && strtoupper(trim((string)$_REQUEST['auto_save_pdf'])) === 'S')
 );
 
-if (!$autoSavePdf) {
+if (!$servingTemplate && !$autoSavePdf) {
     $pdf->Output($pdfFileName, 'I');
     return;
 }
@@ -308,9 +407,11 @@ if ($baseDir === '') {
     die('Impossibile risolvere baseDir da: ' . $baseDirRaw);
 }
 
-$pdfBin = $pdf->Output($pdfFileName, 'S');
+if (!$servingTemplate) {
+    $pdfBin = $pdf->Output($pdfFileName, 'S');
+}
 if (!is_string($pdfBin) || strncmp($pdfBin, '%PDF', 4) !== 0) {
-    die('Generazione PDF placeholder non valida.');
+    die($servingTemplate ? 'Template PDF non valido.' : 'Generazione PDF placeholder non valida.');
 }
 
 // Basename in DB; fisico in baseDir (stessa cartella Document SC, senza subdir)
@@ -329,11 +430,21 @@ if ($baseDir !== '') {
 
 // Salva basename reale (docverde_*) in DB + file su disco (per griglia documenti).
 if ($documentoId > 0) {
+    $boxesSql = 'NULL';
+    $clearLinkSql = '';
+    if ($servingTemplate) {
+        if (strpos($templateBoxes, 'page') !== false) {
+            $boxesSql = $sqlQuote($templateBoxes);
+        }
+        $clearLinkSql = ",
+            easygn_sign_link = NULL";
+    }
     $this->Db->Execute("
         UPDATE documenti
         SET file = " . $sqlQuote($pdfFileName) . ",
             stato_documento_id = 2,
-            updated_at = NOW()
+            sign_boxes_json = " . ($servingTemplate ? $boxesSql : "sign_boxes_json") . ",
+            updated_at = NOW()" . $clearLinkSql . "
         WHERE id = " . (int)$documentoId . "
     ");
     if ($fullPath !== '' && is_readable($fullPath)) {
@@ -360,6 +471,7 @@ if (function_exists('sc_log_add')) {
         'PDF_SAVE',
         '[documentoId=' . (int)$documentoId . '][subvettoreId=' . (int)$subvector . '] '
         . 'placeholder_docs_firma tipo=' . $tipoNome
+        . ' template=' . ($servingTemplate ? '1' : '0')
         . ' db_file=' . $pdfFileName
         . ' path=' . $fullPath
         . ' session_bin=1'

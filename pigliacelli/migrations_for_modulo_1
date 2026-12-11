@@ -1048,12 +1048,12 @@ ALTER TABLE `documenti`
 -- Nessun UPDATE di backfill necessario.
 
 
-INSERT INTO `stato_documenti` (`id`, `nome`) VALUES
+    INSERT INTO `stato_documenti` (`id`, `nome`) VALUES
   (4, 'Da visionare'),
   (5, 'Da firmare'),
   (6, 'Visionato'),
   (7, 'Firmato')
-ON DUPLICATE KEY UPDATE `nome` = VALUES(`nome`); 
+ON DUPLICATE KEY UPDATE `nome` = VALUES(`nome`);
 
 ALTER TABLE `contratti_template`
   ADD COLUMN `sign_boxes_json` LONGTEXT NULL
@@ -1187,3 +1187,11 @@ ALTER TABLE sec_users
 
 ALTER TABLE subvettori_dichiarazioni
     ADD COLUMN IF NOT EXISTS medico_competente VARCHAR(255) NULL DEFAULT NULL;
+
+
+-- POST UAT deploy 11 /12 / 26
+
+ALTER TABLE `tipi_documento`
+  ADD COLUMN `template_pdf` VARCHAR(255) NULL DEFAULT NULL
+    COMMENT 'PDF master wizard step 6. NULL se il tipo non ha un file caricato'
+    AFTER `codice`;

@@ -12,6 +12,27 @@ if ($idDoc <= 0) {
     return;
 }
 
+sc_lookup(rsVfLoadStato, "
+    SELECT COALESCE(stato_documento_id, 0)
+    FROM documenti
+    WHERE id = $idDoc
+    LIMIT 1
+", 'pigliacelli');
+$statoLock = isset({rsVfLoadStato[0][0]}) ? (int){rsVfLoadStato[0][0]} : 0;
+if ($statoLock === 6 || $statoLock === 7) {
+    sc_field_readonly({subvettore_id}, 'on');
+    sc_field_readonly({tipo_documento_id}, 'on');
+    sc_field_readonly({file}, 'on');
+    sc_field_readonly({modalita}, 'on');
+    sc_field_readonly({notes}, 'on');
+    sc_field_readonly({data_scadenza}, 'on');
+    sc_field_readonly({stato_documento_id}, 'on');
+    sc_btn_display('update', 'off');
+    sc_btn_display('save', 'off');
+    sc_btn_display('ok', 'off');
+    return;
+}
+
 $mod = strtolower(trim((string){modalita}));
 if ($mod !== 'firma' && $mod !== 'visione') {
     sc_lookup(rsVfLoadMod, "

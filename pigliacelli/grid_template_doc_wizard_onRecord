@@ -1,0 +1,18 @@
+/**
+ * grid_template_doc_wizard → onRecord
+ *
+ * btn_posiziona_firme solo su privacy e codice etico, e solo se template_pdf è carico.
+ * Il manuale vettore non mostra il pulsante.
+ * Il pulsante Action Bar deve chiamarsi btn_posiziona_firme.
+ */
+
+sc_actionbar_hide('btn_posiziona_firme');
+
+$codice = strtolower(trim((string){codice}));
+$pdf = trim((string){template_pdf});
+if (
+    ($codice === 'informativa_privacy' || $codice === 'codice_etico_231')
+    && $pdf !== ''
+) {
+    sc_actionbar_show('btn_posiziona_firme');
+}

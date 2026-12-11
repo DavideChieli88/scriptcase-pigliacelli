@@ -74,6 +74,7 @@ Allineato a `EGN_SIGN` / `easygn_start_wf*` (`h` minimo ~13.1 mm = 37 pt API).
 - `target=documenti` → solo chip **Subvettore** (`vettore`)
 - `target=contratti` → **Vettore** + **Committente**
 - `target=template` → stesso editor, anteprima generata dall'HTML del template (dati di esempio). Lo apre il pulsante di `form_contratti_template` (sessione `bpf_open_template_id`, senza globale `templateId`). Salva su `contratti_template.sign_boxes_json`.
+- `target=tipo` → PDF di `tipi_documento.template_pdf`. Lo apre `grid_template_doc_wizard_btn_posiziona_firme` (sessione `bpf_open_tipo_id`). Salva su `tipi_documento.sign_boxes_json`. Solo `informativa_privacy` e `codice_etico_231`, chip solo Subvettore. Il manuale vettore non passa da qui.
 
 ## Collegamenti successivi
 

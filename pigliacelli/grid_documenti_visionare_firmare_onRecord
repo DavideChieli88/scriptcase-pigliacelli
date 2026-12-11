@@ -1,8 +1,9 @@
 /**
  * grid_documenti_visionare_firmare → onRecord
  *
- * view_doc    — Posiziona firme: solo modalita firma, PDF presente, non ancora firmato, stato ≠ 8
- * btn_firmato — solo se Firmato: easygn_download_file
+ * download_file — PDF originale. Visibile se c'è il file e non è Firmato (anche Visionato).
+ * view_doc      — Posiziona firme: solo modalita firma, PDF presente, non ancora firmato, stato ≠ 8
+ * btn_firmato   — solo se Firmato: easygn_download_file
  *
  * Colonne in SQL (anche nascoste): modalita, file, firmato_il, stato_documento_id.
  * Action Bar PHP btn_firmato: incolla grid_documenti_visionare_firmare_btn_firmato.
@@ -24,8 +25,13 @@ $firmatoIlOk = (
 $eFirmato = ($firmatoIlOk || $statoId === 7 || strcasecmp($statoRaw, 'Firmato') === 0);
 $rifiutata = ($statoId === 8 || strcasecmp($statoRaw, 'Firma rifiutata') === 0);
 
+sc_actionbar_hide('download_file');
 sc_actionbar_hide('view_doc');
 sc_actionbar_hide('btn_firmato');
+
+if ($hasFile && !$eFirmato) {
+    sc_actionbar_show('download_file');
+}
 
 if ($mod === 'firma' && $eFirmato) {
     sc_actionbar_show('btn_firmato');

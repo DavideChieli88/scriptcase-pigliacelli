@@ -2045,7 +2045,7 @@ function webhook_notify_ops_documento_n2($documentoId, $subId, $tipoDocId, $azio
             'destiny_type' => 'user',
             'to'           => implode(';', $operatorLogins),
             'from'         => $notifyFrom,
-            'link'         => '',
+            'link'         => 'grid_documenti',
             'dtexpire'     => $notifyExpire,
             'profile'      => $notifyProfile,
         ));

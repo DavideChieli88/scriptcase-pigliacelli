@@ -10,7 +10,7 @@
  * - 7.1 = sì → non chiedere il resto della 7 tranne 7.4
  * - 8.1 = sì → non chiedere il resto della 8 tranne 8.4
  * - 10.1 = sì → non chiedere il resto della 10 tranne 10.4
- * Non obbligatori: fax, sede amministrativa, REN, medico competente,
+ * Non obbligatori: fax, sede amministrativa, REN.
  * N. Albo Gestori è obbligatorio se almeno una categoria ANGA è Sì.
  * attività svolta, presenza sul mercato, nomi, telefoni e cellulari
  * di tutti i responsabili.
@@ -164,6 +164,7 @@ dic_need_text('% fatturato 3', {perc_fatturato_3}, $missing);
 dic_need_text('Massimale polizza vettoriale/merci', {massimale_vettoriale}, $missing);
 dic_need_text('Massimale RC Auto', {massimale_rc_auto}, $missing);
 dic_need_text('Massimale RCT/RCO', {massimale_rct_rco}, $missing);
+dic_need_text('Medico competente', {medico_competente}, $missing);
 
 $q51 = dic_si_no({q_5_1_iso9001});
 dic_need_sino('5.1', {q_5_1_iso9001}, $missing);

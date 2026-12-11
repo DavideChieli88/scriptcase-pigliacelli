@@ -1,0 +1,55 @@
+/**
+ * grid_template_doc_wizard → Action Bar PHP btn_posiziona_firme
+ *
+ * Solo informativa_privacy e codice_etico_231, con template_pdf già caricato.
+ * Apre blank_posiziona_firme_pdf: il PDF è tipi_documento.template_pdf,
+ * Salva scrive tipi_documento.sign_boxes_json.
+ * Il manuale vettore non si firma.
+ *
+ * Prima: migration_tipi_documento_template_pdf.sql e il blank aggiornato in onExecute.
+ */
+
+$tipoId = isset({id}) ? (int){id} : 0;
+if ($tipoId <= 0) {
+    sc_error_message('Tipo documento non valido.');
+    sc_error_exit();
+}
+
+sc_lookup(rsTplDocBtn, "
+    SELECT
+        LOWER(TRIM(COALESCE(codice, ''))),
+        TRIM(COALESCE(template_pdf, ''))
+    FROM tipi_documento
+    WHERE id = " . (int)$tipoId . "
+    LIMIT 1
+", 'pigliacelli');
+
+if ({rsTplDocBtn} === false || !isset({rsTplDocBtn[0][0]})) {
+    sc_error_message('Tipo documento non trovato.');
+    sc_error_exit();
+}
+
+$codice = trim((string){rsTplDocBtn[0][0]});
+$pdf = trim((string){rsTplDocBtn[0][1]});
+
+if ($codice === 'manuale_vettore') {
+    sc_error_message('Il manuale vettore e\' sola visione: non ha riquadri firma.');
+    sc_error_exit();
+}
+if ($codice !== 'informativa_privacy' && $codice !== 'codice_etico_231') {
+    sc_error_message('I riquadri si posizionano solo su informativa privacy e codice etico.');
+    sc_error_exit();
+}
+if ($pdf === '') {
+    sc_error_message('Carica il PDF e salva la riga, poi posiziona le firme.');
+    sc_error_exit();
+}
+
+if (session_status() !== PHP_SESSION_ACTIVE) {
+    @session_start();
+}
+unset($_SESSION['bpf_open_template_id']);
+$_SESSION['bpf_open_tipo_id'] = (int)$tipoId;
+
+sc_commit_trans('pigliacelli');
+sc_redir('blank_posiziona_firme_pdf', return_app="grid_template_doc_wizard");

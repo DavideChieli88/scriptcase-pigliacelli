@@ -2,13 +2,15 @@
  * ScriptCase blank: blank_posiziona_firme_pdf → onExecute
  *
  * Editor riquadri firma su PDF (UX tipo Collab).
- * Salva sign_boxes_json su documenti, contratti o contratti_template (schema EGN_SIGN / mm).
+ * Salva sign_boxes_json su documenti, contratti, contratti_template o tipi_documento (schema EGN_SIGN / mm).
  *
  * Parametri:
  *   documentoId / contrattoId  = id riga (globali SC o GET)
- *   target (solo GET interno)  = documenti | contratti | template (default documenti)
+ *   target (solo GET interno)  = documenti | contratti | template | tipo (default documenti)
  *   template: il bottone della form mette $_SESSION['bpf_open_template_id']
  *             (niente globale SC templateId)
+ *   tipo: il bottone di grid_template_doc_wizard mette $_SESSION['bpf_open_tipo_id']
+ *         (PDF = tipi_documento.template_pdf, salva su tipi_documento.sign_boxes_json)
  *   return_app                 = app SC per Esci (opzionale).
  *             Se è una form documenti, Esci riapre quel record (nmgp_parms su id).
  *   mode                       = ui | pdf | save
@@ -70,6 +72,44 @@ if (isset($this->Ini->path_doc) && trim((string)$this->Ini->path_doc) !== '') {
     $bpfExtraRoots[] = dirname($bpfPd);
 }
 
+$bpf_mail_logo_src = function () use ($bpfExtraRoots) {
+    $rel = '_lib/img/grp__NM__menu_img__NM__logo-pigliacelli-bg.png';
+    $roots = $bpfExtraRoots;
+    $dir = '';
+    if (!empty($_SERVER['SCRIPT_FILENAME'])) {
+        $dir = realpath(dirname((string)$_SERVER['SCRIPT_FILENAME']));
+    }
+    for ($i = 0; $i < 12 && $dir; $i++) {
+        $roots[] = $dir;
+        $parent = dirname($dir);
+        if ($parent === $dir) {
+            break;
+        }
+        $dir = $parent;
+    }
+    $seen = array();
+    foreach ($roots as $root) {
+        $root = rtrim((string)$root, '/\\');
+        if ($root === '' || isset($seen[$root])) {
+            continue;
+        }
+        $seen[$root] = true;
+        $try = $root . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $rel);
+        if (!is_readable($try)) {
+            continue;
+        }
+        $bin = @file_get_contents($try);
+        if ($bin !== false && $bin !== '' && strlen($bin) < 500000) {
+            return 'data:image/png;base64,' . base64_encode($bin);
+        }
+    }
+    $base = isset($_SESSION['sett_mail_base_url']) ? rtrim(trim((string)$_SESSION['sett_mail_base_url']), '/') : '';
+    if ($base !== '' && preg_match('#^https?://#i', $base) === 1) {
+        return htmlspecialchars($base . '/' . $rel, ENT_QUOTES, 'UTF-8');
+    }
+    return '';
+};
+
 $mode = strtolower($bpf_param(array('mode', 'bpf_mode'), 'ui'));
 if ($mode === '') {
     $mode = 'ui';
@@ -84,21 +124,34 @@ $targetRaw = strtolower($bpf_param(array('target'), ''));
 $docFromReq = (int)$bpf_param(array('documentoId', 'documento_id'), '0');
 $ctrFromReq = (int)$bpf_param(array('contrattoId', 'contratto_id'), '0');
 $tplFromSess = !empty($_SESSION['bpf_open_template_id']) ? (int)$_SESSION['bpf_open_template_id'] : 0;
+$tipoFromSess = !empty($_SESSION['bpf_open_tipo_id']) ? (int)$_SESSION['bpf_open_tipo_id'] : 0;
 if ($docFromReq > 0 || $ctrFromReq > 0) {
+    unset($_SESSION['bpf_open_template_id']);
+    unset($_SESSION['bpf_open_tipo_id']);
+    $tplFromSess = 0;
+    $tipoFromSess = 0;
+}
+
+$target = 'documenti';
+if ($targetRaw === 'contratti' || $targetRaw === 'documenti' || $targetRaw === 'template' || $targetRaw === 'tipo') {
+    $target = $targetRaw;
+    // pdf/save/refresh hanno già target e target_id nell'URL: la sessione non serve più.
+    unset($_SESSION['bpf_open_template_id'], $_SESSION['bpf_open_tipo_id']);
+    $tplFromSess = 0;
+    $tipoFromSess = 0;
+} elseif ($tplFromSess > 0) {
+    $target = 'template';
+    unset($_SESSION['bpf_open_tipo_id']);
+    $tipoFromSess = 0;
+} elseif ($tipoFromSess > 0) {
+    $target = 'tipo';
     unset($_SESSION['bpf_open_template_id']);
     $tplFromSess = 0;
 }
 
-$target = 'documenti';
-if ($targetRaw === 'contratti' || $targetRaw === 'documenti' || $targetRaw === 'template') {
-    $target = $targetRaw;
-} elseif ($tplFromSess > 0) {
-    $target = 'template';
-}
-
 $docIdIn = $docFromReq;
 $ctrIdIn = $ctrFromReq;
-if ($target !== 'template') {
+if ($target !== 'template' && $target !== 'tipo') {
     if ($docIdIn <= 0 && isset([documentoId]) && (int)[documentoId] > 0) {
         $docIdIn = (int)[documentoId];
     }
@@ -116,6 +169,10 @@ if ($target === 'template') {
     if ($targetId <= 0) {
         $targetId = $tplFromSess;
     }
+} elseif ($target === 'tipo') {
+    if ($targetId <= 0) {
+        $targetId = $tipoFromSess;
+    }
 } elseif ($targetId <= 0) {
     $targetId = ($target === 'contratti') ? $ctrIdIn : $docIdIn;
 }
@@ -124,6 +181,35 @@ if ($target === 'contratti' && $targetId <= 0) {
 }
 if ($target === 'documenti' && $targetId <= 0) {
     $targetId = $docIdIn;
+}
+
+// La sessione vale solo per il primo ingresso da bottone. Subito dopo l'id sta nell'URL,
+// così un documentoId globale rimasto da un'altra form non riapre questo record, e viceversa.
+if (
+    $mode === 'ui'
+    && $targetRaw === ''
+    && ($target === 'template' || $target === 'tipo')
+    && (int)$targetId > 0
+) {
+    unset($_SESSION['bpf_open_template_id'], $_SESSION['bpf_open_tipo_id']);
+    $bpfBack = $bpf_param(array('return_app', 'returnApp'), '');
+    if ($bpfBack === '' && isset([return_app]) && trim((string)[return_app]) !== '') {
+        $bpfBack = trim((string)[return_app]);
+    }
+    $bpfQs = 'target=' . rawurlencode($target) . '&target_id=' . (int)$targetId;
+    if ($bpfBack !== '') {
+        $bpfQs .= '&return_app=' . rawurlencode($bpfBack);
+    }
+    $bpfUri = isset($_SERVER['REQUEST_URI']) ? (string)$_SERVER['REQUEST_URI'] : '';
+    $bpfQpos = strpos($bpfUri, '?');
+    if ($bpfQpos !== false) {
+        $bpfUri = substr($bpfUri, 0, $bpfQpos);
+    }
+    if ($bpfUri === '') {
+        $bpfUri = '';
+    }
+    header('Location: ' . $bpfUri . '?' . $bpfQs);
+    exit;
 }
 
 if (session_status() !== PHP_SESSION_ACTIVE) {
@@ -270,6 +356,40 @@ if ($targetId > 0) {
             }
             $bpf_fail('Template #' . $targetId . ' senza corpo HTML.');
         }
+    } elseif ($target === 'tipo') {
+        sc_lookup(rsBpfTipo, "
+            SELECT
+                id,
+                COALESCE(nome, ''),
+                LOWER(TRIM(COALESCE(codice, ''))),
+                TRIM(COALESCE(template_pdf, '')),
+                COALESCE(sign_boxes_json, '')
+            FROM tipi_documento
+            WHERE id = " . (int)$targetId . "
+            LIMIT 1
+        ", 'pigliacelli');
+        if ({rsBpfTipo} === false || !isset({rsBpfTipo[0][0]}) || (int){rsBpfTipo[0][0]} <= 0) {
+            if ($mode === 'save') {
+                $bpf_json_out(array('ok' => false, 'error' => 'Tipo non trovato'), 404);
+            }
+            $bpf_fail('Tipo documento #' . $targetId . ' non trovato.');
+        }
+        $tipoCodice = trim((string){rsBpfTipo[0][2]});
+        $fileRel = trim((string){rsBpfTipo[0][3]});
+        $existingJson = trim((string){rsBpfTipo[0][4]});
+        $titleDoc = trim((string){rsBpfTipo[0][1]});
+        if ($tipoCodice !== 'informativa_privacy' && $tipoCodice !== 'codice_etico_231') {
+            if ($mode === 'save') {
+                $bpf_json_out(array('ok' => false, 'error' => 'Questo tipo non si firma'), 400);
+            }
+            $bpf_fail('I riquadri si posizionano solo su informativa privacy e codice etico. Il manuale vettore e\' sola visione.');
+        }
+        if ($fileRel === '') {
+            if ($mode === 'save') {
+                $bpf_json_out(array('ok' => false, 'error' => 'PDF master mancante'), 400);
+            }
+            $bpf_fail('Carica template_pdf su questo tipo, poi posiziona le firme.');
+        }
     } else {
         sc_lookup(rsBpfCtr, "
             SELECT id, COALESCE(file, '') AS f
@@ -367,6 +487,8 @@ if ($mode === 'save') {
     $sqlJson = str_replace("'", "''", $payload);
     if ($target === 'template') {
         $table = 'contratti_template';
+    } elseif ($target === 'tipo') {
+        $table = 'tipi_documento';
     } elseif ($target === 'contratti') {
         $table = 'contratti';
     } else {
@@ -545,22 +667,43 @@ if ($mode === 'invia') {
             . 'background:#1a3a5c;color:#ffffff;text-decoration:none;border-radius:8px;'
             . 'font-weight:bold;font-size:15px;">Accedi all\'area riservata</a></p>';
     }
-    $testoHtml = '<!DOCTYPE html><html lang="it"><head><meta charset="UTF-8"></head>'
+    $mailLogoUrl = $bpf_mail_logo_src();
+    $logoTd = '';
+    if ($mailLogoUrl !== '') {
+        $logoTd = '<td align="right" valign="middle" style="width:148px;padding-left:16px;">'
+            . '<img src="' . $mailLogoUrl . '" alt="Pigliacelli" width="140" '
+            . 'style="display:block;max-width:140px;width:140px;height:auto;border:0;" />'
+            . '</td>';
+    }
+    $infoBox = '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" '
+        . 'style="margin:16px 0;background:#f7f9fb;border:1px solid #e2e8f0;border-radius:8px;">'
+        . '<tr><td style="padding:14px 18px;font-size:14px;line-height:1.7;color:#2d3748;">'
+        . '<strong style="color:#1a3a5c;">Tipo documento:</strong> ' . $safeNome . '<br>'
+        . '<strong style="color:#1a3a5c;">Riferimento:</strong> #' . (int)$targetId
+        . '</td></tr></table>';
+    $testoHtml = '<!DOCTYPE html><html lang="it"><head><meta charset="UTF-8">'
+        . '<meta name="viewport" content="width=device-width,initial-scale=1"></head>'
         . '<body style="margin:0;padding:0;background:#eef1f4;">'
         . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#eef1f4;">'
         . '<tr><td align="center" style="padding:32px 16px;">'
         . '<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" '
         . 'style="max-width:600px;width:100%;background:#fff;border-radius:12px;border:1px solid #dde1e6;">'
-        . '<tr><td style="padding:22px 28px;font-family:Arial,Helvetica,sans-serif;font-size:19px;font-weight:bold;color:#1a3a5c;">'
-        . 'Richiesta firma documento</td></tr>'
-        . '<tr><td style="padding:26px 28px;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.55;color:#2d3748;">'
+        . '<tr><td style="padding:22px 28px 18px;border-bottom:1px solid #e8ebef;background:#fafbfc;">'
+        . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>'
+        . '<td valign="middle" style="font-family:Arial,Helvetica,sans-serif;font-size:19px;font-weight:bold;color:#1a3a5c;line-height:1.3;">'
+        . 'Richiesta firma documento</td>'
+        . $logoTd . '</tr></table></td></tr>'
+        . '<tr><td style="padding:26px 28px 22px;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.55;color:#2d3748;">'
         . '<p style="margin:0 0 12px;">' . $safeSaluto . ',</p>'
         . '<p style="margin:0 0 12px;">è stato richiesto di <strong>firmare</strong> il seguente documento. '
         . 'La preghiamo di accedere alla sua <strong>area riservata</strong> per procedere.</p>'
-        . '<p style="margin:0 0 12px;"><strong>Tipo documento:</strong> ' . $safeNome . '<br>'
-        . '<strong>Riferimento:</strong> #' . (int)$targetId . '</p>'
+        . $infoBox
         . $btnHtml
-        . '</td></tr></table></td></tr></table></body></html>';
+        . '</td></tr>'
+        . '<tr><td style="padding:14px 28px;background:#f4f6f8;border-top:1px solid #e8ebef;'
+        . 'font-family:Arial,Helvetica,sans-serif;font-size:12px;color:#718096;">'
+        . 'Messaggio automatico &mdash; non rispondere.</td></tr>'
+        . '</table></td></tr></table></body></html>';
 
     $mailOk = false;
     try {
@@ -603,7 +746,7 @@ if ($mode === 'invia') {
                 'destiny_type' => 'user',
                 'to'           => $notifyLogin,
                 'from'         => $notifyFrom,
-                'link'         => '',
+                'link'         => 'grid_documenti_subvectors',
                 'dtexpire'     => date('Y-m-d H:i:s', strtotime('+30 days')),
                 'profile'      => 'Pigliacelli_Notifications',
             ));
@@ -616,14 +759,11 @@ if ($mode === 'invia') {
     }
 
     $msg = 'Email inviata a ' . $destinatario . '.';
-    if ($notifyOk) {
-        $msg .= ' Notifica inviata a ' . $notifyLogin . '.';
-    } elseif ($notifyLogin === '') {
-        $msg .= ' La notifica non è partita: manca il login del destinatario.';
-    } else {
-        $msg .= ' La notifica non è partita.';
-    }
-    $bpf_json_out(array('ok' => true, 'message' => $msg, 'warning' => !$notifyOk));
+    $bpf_json_out(array(
+        'ok' => true,
+        'message' => $msg,
+        'redirect' => '../grid_documenti/',
+    ));
 }
 
 if ($mode === 'pdf' && $target === 'template') {
@@ -1343,6 +1483,8 @@ if ($mode === 'pdf') {
                 'form_documenti_v2',
                 'form_documenti_wizard',
                 'grid_documenti',
+                'grid_template_doc_wizard',
+                'form_template_doc_wizard',
                 'documenti',
                 'contratti',
                 'templates',
@@ -1503,7 +1645,7 @@ $signers = array(
     array('role' => 'vettore', 'label' => 'Vettore'),
     array('role' => 'committente', 'label' => 'Committente'),
 );
-if ($target === 'documenti') {
+if ($target === 'documenti' || $target === 'tipo') {
     $signers = array(
         array('role' => 'vettore', 'label' => 'Subvettore'),
     );
@@ -1572,6 +1714,8 @@ $cfgJson = json_encode($cfg, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | J
 $hintBar = 'Clicca sul firmatario per aggiungere un riquadro; trascinalo anche sulle pagine successive';
 if ($target === 'template') {
     $hintBar = 'NB: nel contratto finale, i dati del cliente possono spostare le firme. Se modifichi il testo di un invio, ricontrolla le posizioni delle firme.';
+} elseif ($target === 'tipo') {
+    $hintBar = 'Riquadro del subvettore sul PDF master. Se sostituisci il file, riposiziona le firme.';
 }
 
 header('Content-Type: text/html; charset=UTF-8');
@@ -1695,6 +1839,31 @@ body {
   background: #ffffff; color: #1a3a5c; border: 1px solid #dde1e6;
   display: none;
 }
+.modal-back {
+  position: fixed; inset: 0;
+  background: rgba(26, 58, 92, .45);
+  display: none; align-items: center; justify-content: center;
+  z-index: 80; padding: 20px;
+}
+.modal-back.show { display: flex; }
+.modal-card {
+  width: 100%; max-width: 440px;
+  background: #fff; border-radius: 14px;
+  box-shadow: 0 18px 50px rgba(26, 58, 92, .28);
+  padding: 28px 28px 22px; text-align: center;
+}
+.modal-mark {
+  width: 52px; height: 52px; margin: 0 auto 14px;
+  border-radius: 50%; background: #e8f6ee; color: #2f6f4e;
+  font-size: 26px; line-height: 52px; font-weight: 700;
+}
+.modal-card.warn .modal-mark { background: #fff7e6; color: #c05621; }
+.modal-card h2 {
+  margin: 0 0 10px; font-size: 18px; color: #1a3a5c; font-weight: 700;
+}
+.modal-card p {
+  margin: 0; font-size: 15px; line-height: 1.5; color: #2d3748;
+}
 </style>
 </head>
 <body>
@@ -1717,6 +1886,12 @@ body {
 <div class="chips" id="chips"></div>
 <div class="viewer" id="viewer"></div>
 <div class="toast" id="toast"></div>
+<div class="modal-back" id="doneModal" role="dialog" aria-modal="true" aria-labelledby="doneMsg">
+  <div class="modal-card" id="doneCard">
+    <div class="modal-mark" id="doneMark">✓</div>
+    <p id="doneMsg"></p>
+  </div>
+</div>
 <script>
 window.BPF_CFG = <?php echo $cfgJson; ?>;
 </script>
@@ -1749,6 +1924,15 @@ window.BPF_CFG = <?php echo $cfgJson; ?>;
   }
   function showErr(msg) {
     showBanner(msg, false);
+  }
+  function showDone(msg, onOk) {
+    var toastEl = $('toast');
+    if (toastEl) toastEl.classList.remove('show');
+    $('doneMsg').textContent = msg;
+    $('doneModal').classList.add('show');
+    setTimeout(function () {
+      if (onOk) onOk();
+    }, 1400);
   }
   function payloadHasPage(payload) {
     var visuals = (payload && payload.visuals) ? payload.visuals : {};
@@ -2114,7 +2298,14 @@ window.BPF_CFG = <?php echo $cfgJson; ?>;
               toast('Invio non riuscito');
               return;
             }
-            showBanner(res.j.message || 'Email e notifica inviate.', !res.j.warning);
+            var inviaMsg = res.j.message || 'Email inviata.';
+            if (res.j.redirect) {
+              showDone(inviaMsg, function () {
+                window.location.href = res.j.redirect;
+              });
+              return;
+            }
+            showBanner(inviaMsg, !res.j.warning);
             toast(res.j.warning ? 'Email inviata, notifica no' : 'Email e notifica inviate');
           })
           .catch(function (e) {
