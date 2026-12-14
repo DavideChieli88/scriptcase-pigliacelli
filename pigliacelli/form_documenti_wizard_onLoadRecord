@@ -23,11 +23,10 @@ if ($tipoId === '' || $tipoId === null || $tipoId === 'undefined') {
 }
 $tipoId = (int)$tipoId;
 
-$nomeTipo = '';
-$codiceTipo = '';
+$prefTipo = '';
 if ($tipoId > 0) {
     sc_lookup(rsDocReqMand, "
-        SELECT COALESCE(mandatory, 0), COALESCE(codice, ''), COALESCE(nome, '')
+        SELECT COALESCE(mandatory, 0), COALESCE(scadenza_prefissata, '')
         FROM tipi_documento
         WHERE id = $tipoId
         LIMIT 1
@@ -35,34 +34,30 @@ if ($tipoId > 0) {
     if (!empty({rsDocReqMand[0][0]}) && (int){rsDocReqMand[0][0]} === 1) {
         {required} = 'Si';
     }
-    $codiceTipo = !empty({rsDocReqMand[0][1]}) ? strtolower(trim((string){rsDocReqMand[0][1]})) : '';
-    $nomeTipo = !empty({rsDocReqMand[0][2]}) ? trim((string){rsDocReqMand[0][2]}) : '';
+    $prefTipo = isset({rsDocReqMand[0][1]}) ? trim((string){rsDocReqMand[0][1]}) : '';
 }
 
-$n = strtolower($nomeTipo);
 $md = '';
-if ($codiceTipo !== '') {
-    if (strpos($codiceTipo, 'anga_ricevuta_') === 0 || strpos($codiceTipo, 'rentri_ricevuta') === 0) {
-        $md = '04-30';
-    } elseif (strpos($codiceTipo, 'albo_ricevuta') === 0) {
-        $md = '01-31';
-    }
-} elseif ($n !== '') {
-    if (strpos($n, 'ricevuta pagamento anga') === 0 || strpos($n, 'ricevuta pagamento rentri') === 0) {
-        $md = '04-30';
-    } elseif (
-        strpos($n, 'ricevuta') !== false
-        && strpos($n, 'albo') !== false
-        && strpos($n, 'conto terzi') !== false
-    ) {
-        $md = '01-31';
+if (preg_match('/^(0[1-9]|[12][0-9]|3[01])-(0[1-9]|1[0-2])$/', $prefTipo)) {
+    $pp = explode('-', $prefTipo);
+    if (checkdate((int)$pp[1], (int)$pp[0], 2024)) {
+        $md = sprintf('%02d-%02d', (int)$pp[1], (int)$pp[0]);
     }
 }
 if ($md !== '') {
+    $mScad = (int)substr($md, 0, 2);
+    $dScad = (int)substr($md, 3, 2);
     $y = (int)date('Y');
-    $scad = sprintf('%04d-%s', $y, $md);
+    if (!checkdate($mScad, $dScad, $y)) {
+        $y++;
+    }
+    $scad = sprintf('%04d-%02d-%02d', $y, $mScad, $dScad);
     if (date('Y-m-d') >= $scad) {
-        $scad = sprintf('%04d-%s', $y + 1, $md);
+        $y++;
+        if (!checkdate($mScad, $dScad, $y)) {
+            $y++;
+        }
+        $scad = sprintf('%04d-%02d-%02d', $y, $mScad, $dScad);
     }
     {data_scadenza} = $scad;
     sc_field_readonly({data_scadenza}, 'on');

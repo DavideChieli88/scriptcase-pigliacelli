@@ -182,42 +182,39 @@ if ($soloLettura) {
     sc_btn_display('delete', 'off');
 }
 
-// Solo subvettore (group 2): scadenze ANGA / RENTRI / Albo preimpostate e readonly.
-if (!$soloLettura && (int)$group_id === 2) {
+// Scadenza fissa da tipi_documento.scadenza_prefissata (GG-MM, es. 30-12).
+// In inserimento vale anche per lo staff; il subvettore la vede già impostata.
+if (!$soloLettura && ($isInsert || (int)$group_id === 2)) {
     $tipoFix = isset({tipo_documento_id}) ? (int){tipo_documento_id} : 0;
-    $nomeFix = '';
-    $codiceFix = '';
+    $prefFix = '';
     if ($tipoFix > 0) {
         sc_lookup(rsDocFixInit, "
-            SELECT COALESCE(codice, ''), COALESCE(nome, '') FROM tipi_documento WHERE id = $tipoFix LIMIT 1
+            SELECT COALESCE(scadenza_prefissata, '')
+            FROM tipi_documento WHERE id = $tipoFix LIMIT 1
         ", 'pigliacelli');
-        $codiceFix = !empty({rsDocFixInit[0][0]}) ? strtolower(trim((string){rsDocFixInit[0][0]})) : '';
-        $nomeFix = !empty({rsDocFixInit[0][1]}) ? trim((string){rsDocFixInit[0][1]}) : '';
+        $prefFix = isset({rsDocFixInit[0][0]}) ? trim((string){rsDocFixInit[0][0]}) : '';
     }
-    $nFix = strtolower($nomeFix);
     $mdFix = '';
-    if ($codiceFix !== '') {
-        if (strpos($codiceFix, 'anga_ricevuta_') === 0 || strpos($codiceFix, 'rentri_ricevuta') === 0) {
-            $mdFix = '04-30';
-        } elseif (strpos($codiceFix, 'albo_ricevuta') === 0) {
-            $mdFix = '01-31';
-        }
-    } elseif ($nFix !== '') {
-        if (strpos($nFix, 'ricevuta pagamento anga') === 0 || strpos($nFix, 'ricevuta pagamento rentri') === 0) {
-            $mdFix = '04-30';
-        } elseif (
-            strpos($nFix, 'ricevuta') !== false
-            && strpos($nFix, 'albo') !== false
-            && strpos($nFix, 'conto terzi') !== false
-        ) {
-            $mdFix = '01-31';
+    if (preg_match('/^(0[1-9]|[12][0-9]|3[01])-(0[1-9]|1[0-2])$/', $prefFix)) {
+        $ppFix = explode('-', $prefFix);
+        if (checkdate((int)$ppFix[1], (int)$ppFix[0], 2024)) {
+            $mdFix = sprintf('%02d-%02d', (int)$ppFix[1], (int)$ppFix[0]);
         }
     }
     if ($mdFix !== '') {
+        $mFix = (int)substr($mdFix, 0, 2);
+        $dFix = (int)substr($mdFix, 3, 2);
         $yFix = (int)date('Y');
-        $scadFix = sprintf('%04d-%s', $yFix, $mdFix);
+        if (!checkdate($mFix, $dFix, $yFix)) {
+            $yFix++;
+        }
+        $scadFix = sprintf('%04d-%02d-%02d', $yFix, $mFix, $dFix);
         if (date('Y-m-d') >= $scadFix) {
-            $scadFix = sprintf('%04d-%s', $yFix + 1, $mdFix);
+            $yFix++;
+            if (!checkdate($mFix, $dFix, $yFix)) {
+                $yFix++;
+            }
+            $scadFix = sprintf('%04d-%02d-%02d', $yFix, $mFix, $dFix);
         }
         // Display ddmmyyyy: assegna dd/mm/yyyy (non Y-m-d).
         {data_scadenza} = date('d/m/Y', strtotime($scadFix));
@@ -226,18 +223,20 @@ if (!$soloLettura && (int)$group_id === 2) {
             $scadUiFix = date('d/m/Y', strtotime($scadFix));
             sc_ajax_javascript(
                 "(function(){"
-                . "var SCAD='" . str_replace("'", "\\'", $scadUiFix) . "';"
+                . "window.PIGL_SCAD_FISSA='" . str_replace("'", "\\'", $scadUiFix) . "';"
                 . "function pick(){return document.getElementById('id_sc_field_data_scadenza')"
                 . "||document.getElementById('sc_data_scadenza')"
                 . "||document.querySelector('input[name=\"data_scadenza\"]');}"
-                . "function ensure(){var e=pick();if(!e)return;e.disabled=false;e.removeAttribute('disabled');"
-                . "e.value=SCAD;e.readOnly=true;e.setAttribute('readonly','readonly');"
-                . "e.style.backgroundColor='#eeeeee';}"
-                . "ensure();"
-                . "document.addEventListener('submit',ensure,true);"
+                . "function apply(){var e=pick();if(!e)return;var s=window.PIGL_SCAD_FISSA||'';"
+                . "if(s){e.disabled=false;e.removeAttribute('disabled');e.value=s;e.readOnly=true;"
+                . "e.setAttribute('readonly','readonly');e.style.backgroundColor='#eeeeee';}"
+                . "else{e.readOnly=false;e.removeAttribute('readonly');e.style.backgroundColor='';}}"
+                . "apply();"
+                . "if(!window.PIGL_SCAD_FISSA_BOUND){window.PIGL_SCAD_FISSA_BOUND=1;"
+                . "document.addEventListener('submit',apply,true);"
                 . "document.addEventListener('click',function(ev){var t=ev.target;if(!t)return;"
                 . "var s=((t.id||'')+' '+(t.name||'')+' '+(t.value||'')+' '+(t.className||'')).toLowerCase();"
-                . "if(/salva|save|\\bok\\b|update|inser/.test(s))ensure();},true);"
+                . "if(/salva|save|\\bok\\b|update|inser/.test(s))apply();},true);}"
                 . "})();"
             );
         }

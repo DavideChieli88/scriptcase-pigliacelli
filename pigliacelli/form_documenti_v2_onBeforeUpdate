@@ -5,7 +5,8 @@
  * visione/firma: allinea stati 4/5/9 senza ribassare 6/7/8. Firma senza riquadri = 9 Bozza.
  */
 
-// Normalizza data_scadenza → Y-m-d per MySQL (+ forza ANGA/RENTRI/Albo).
+// Normalizza data_scadenza → Y-m-d per MySQL.
+// Il subvettore non può spostare una scadenza_prefissata.
 $scadRaw = isset({data_scadenza}) ? trim((string){data_scadenza}) : '';
 if (strpos($scadRaw, ' ') !== false) {
     $scadRaw = trim(substr($scadRaw, 0, 10));
@@ -24,39 +25,35 @@ sc_lookup(rsScadGrpBu, "SELECT group_id FROM sec_users_groups WHERE login = '[us
 $grpScadBu = !empty({rsScadGrpBu[0][0]}) ? (int){rsScadGrpBu[0][0]} : 0;
 if ($grpScadBu === 2) {
     $tipoScadBu = isset({tipo_documento_id}) ? (int){tipo_documento_id} : 0;
-    $nomeScadBu = '';
-    $codiceScadBu = '';
+    $prefScadBu = '';
     if ($tipoScadBu > 0) {
         sc_lookup(rsScadNomeBu, "
-            SELECT COALESCE(codice, ''), COALESCE(nome, '') FROM tipi_documento WHERE id = $tipoScadBu LIMIT 1
+            SELECT COALESCE(scadenza_prefissata, '')
+            FROM tipi_documento WHERE id = $tipoScadBu LIMIT 1
         ", 'pigliacelli');
-        $codiceScadBu = !empty({rsScadNomeBu[0][0]}) ? strtolower(trim((string){rsScadNomeBu[0][0]})) : '';
-        $nomeScadBu = !empty({rsScadNomeBu[0][1]}) ? trim((string){rsScadNomeBu[0][1]}) : '';
+        $prefScadBu = isset({rsScadNomeBu[0][0]}) ? trim((string){rsScadNomeBu[0][0]}) : '';
     }
-    $nScadBu = strtolower($nomeScadBu);
     $mdScadBu = '';
-    if ($codiceScadBu !== '') {
-        if (strpos($codiceScadBu, 'anga_ricevuta_') === 0 || strpos($codiceScadBu, 'rentri_ricevuta') === 0) {
-            $mdScadBu = '04-30';
-        } elseif (strpos($codiceScadBu, 'albo_ricevuta') === 0) {
-            $mdScadBu = '01-31';
-        }
-    } elseif ($nScadBu !== '') {
-        if (strpos($nScadBu, 'ricevuta pagamento anga') === 0 || strpos($nScadBu, 'ricevuta pagamento rentri') === 0) {
-            $mdScadBu = '04-30';
-        } elseif (
-            strpos($nScadBu, 'ricevuta') !== false
-            && strpos($nScadBu, 'albo') !== false
-            && strpos($nScadBu, 'conto terzi') !== false
-        ) {
-            $mdScadBu = '01-31';
+    if (preg_match('/^(0[1-9]|[12][0-9]|3[01])-(0[1-9]|1[0-2])$/', $prefScadBu)) {
+        $ppScadBu = explode('-', $prefScadBu);
+        if (checkdate((int)$ppScadBu[1], (int)$ppScadBu[0], 2024)) {
+            $mdScadBu = sprintf('%02d-%02d', (int)$ppScadBu[1], (int)$ppScadBu[0]);
         }
     }
     if ($mdScadBu !== '') {
+        $mScadBu = (int)substr($mdScadBu, 0, 2);
+        $dScadBu = (int)substr($mdScadBu, 3, 2);
         $yScadBu = (int)date('Y');
-        $scadYmd = sprintf('%04d-%s', $yScadBu, $mdScadBu);
+        if (!checkdate($mScadBu, $dScadBu, $yScadBu)) {
+            $yScadBu++;
+        }
+        $scadYmd = sprintf('%04d-%02d-%02d', $yScadBu, $mScadBu, $dScadBu);
         if (date('Y-m-d') >= $scadYmd) {
-            $scadYmd = sprintf('%04d-%s', $yScadBu + 1, $mdScadBu);
+            $yScadBu++;
+            if (!checkdate($mScadBu, $dScadBu, $yScadBu)) {
+                $yScadBu++;
+            }
+            $scadYmd = sprintf('%04d-%02d-%02d', $yScadBu, $mScadBu, $dScadBu);
         }
     }
 }

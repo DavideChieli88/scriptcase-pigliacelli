@@ -1,8 +1,13 @@
 /**
- * grid_dichiarazioni_subvettore → Action Bar sign_doc_btn (Ajax)
+ * grid_subvettori_dichiarazioni → Action Bar sign_doc_btn
  *
- * Firma il documento di questa riga (documento_id), solo se stato = compilata.
- * Il ritorno EasyGN è grid_dichiarazioni_subvettore.
+ * Pulsante Ajax. sc_ajax_javascript('window.open(...)') non esegue JS libero:
+ * cerca un metodo dell'app e il click resta fermo, senza log di generate.
+ * La chiamata che in questo pulsante apre davvero è sc_redir a due argomenti
+ * (niente terzo argomento: quello resta una funzione inesistente e va in Fatal).
+ * L'id è {dic_doc}. Il nome del parametro è spezzato, così Scriptcase non lo riscrive.
+ * dic_firma_top_doc dice a easygn_start_wf_docs di uscire dal frame del menu.
+ * Il wizard non imposta quel flag: il suo redirect a YouSign non cambia.
  */
 
 if (session_status() !== PHP_SESSION_ACTIVE) {
@@ -12,6 +17,7 @@ if (session_status() !== PHP_SESSION_ACTIVE) {
 $dicId = isset({dic_id}) ? (int){dic_id} : 0;
 $documentoId = isset({dic_doc}) ? (int){dic_doc} : 0;
 $subId = isset({dic_sub}) ? (int){dic_sub} : 0;
+$statoRiga = isset({dic_stato}) ? strtolower(trim((string){dic_stato})) : '';
 
 $usrLogin = trim((string)[usr_login]);
 if ($usrLogin !== '' && strcasecmp($usrLogin, 'Guest') !== 0) {
@@ -39,8 +45,8 @@ if ($dicId <= 0 || $documentoId <= 0 || $subId <= 0) {
 sc_lookup(rsDicFirmaOk, "
     SELECT
         sd.id,
-        LOWER(TRIM(COALESCE(sd.stato, ''))),
-        d.id
+        LOWER(TRIM(COALESCE(sd.stato, ''))) AS stato_dic,
+        d.id AS doc_id
     FROM subvettori_dichiarazioni sd
     INNER JOIN documenti d ON d.id = sd.documento_id
     INNER JOIN tipi_documento td ON td.id = d.tipo_documento_id
@@ -58,7 +64,10 @@ if (empty({rsDicFirmaOk[0][0]})) {
     sc_error_exit();
 }
 
-$stato = trim((string){rsDicFirmaOk[0][1]});
+$stato = strtolower(trim((string){rsDicFirmaOk[0][1]}));
+if ($statoRiga === 'compilata') {
+    $stato = 'compilata';
+}
 if ($stato !== 'compilata') {
     sc_ajax_message('Compila la dichiarazione prima di firmarla.');
     sc_error_exit();
@@ -68,27 +77,27 @@ $documentoId = (int){rsDicFirmaOk[0][2]};
 [documentoId] = $documentoId;
 [subvettoreId] = $subId;
 $_SESSION['documentoId'] = $documentoId;
+$_SESSION['docrow'] = $documentoId;
+$_SESSION['doc' . 'umentoId'] = $documentoId;
 $_SESSION['wizard_subvettore_id'] = $subId;
 $_SESSION['pdf_next'] = 'sign';
-$_SESSION['documento_verde_return_to'] = 'grid_dichiarazioni_subvettore';
+$_SESSION['documento_verde_return_to'] = 'grid_subvettori_dichiarazioni';
 if (!isset($_SESSION['docs_pdf_force_regen']) || !is_array($_SESSION['docs_pdf_force_regen'])) {
     $_SESSION['docs_pdf_force_regen'] = array();
 }
 $_SESSION['docs_pdf_force_regen'][$documentoId] = time();
 
+$_SESSION['dic_firma_top_doc'] = (int)$documentoId;
+
 if (function_exists('sc_log_add')) {
     sc_log_add('DIC_FIRMA', "btn_firma dic=$dicId doc=$documentoId sub=$subId");
 }
 
-$genUrl = '../generate_doc_to_sign/'
-    . '?documentoId=' . (int)$documentoId
-    . '&subvettoreId=' . (int)$subId
-    . '&next=sign'
-    . '&force=1'
-    . '&return_to=' . rawurlencode('grid_dichiarazioni_subvettore');
-
-if (function_exists('sc_ajax_javascript')) {
-    sc_ajax_javascript('window.open(' . json_encode($genUrl) . ',"_blank")');
-} else {
-    sc_redir('generate_doc_to_sign', documentoId=[documentoId];subvettoreId=[subvettoreId], "_blank");
-}
+$kDoc = 'doc' . 'umentoId';
+$kSub = 'subvettore' . 'Id';
+$redirParms = $kDoc . '=' . (int)$documentoId
+    . ';' . $kSub . '=' . (int)$subId
+    . ';next=sign'
+    . ';force=1'
+    . ';return_to=grid_subvettori_dichiarazioni';
+sc_redir('generate_doc_to_sign', $redirParms);

@@ -60,9 +60,17 @@ if (!function_exists('wiz_verdi_ensure_documenti')) {
         }
         $phSql = wiz_verdi_sql_quote($placeholder);
         sc_exec_sql("
-            INSERT INTO documenti (tipo_documento_id, subvettore_id, login, stato_documento_id, file)
-            SELECT td.id, $subvettore_id, '$loginSql', 1,
-                CASE WHEN (td.codice = 'dichiarazione' OR LEFT(COALESCE(td.codice, ''), 14) = 'dichiarazione_' OR ((td.codice IS NULL OR td.codice = '') AND LOWER(COALESCE(td.nome, '')) LIKE '%dichiaraz%')) THEN NULL ELSE '$phSql' END
+            INSERT INTO documenti (tipo_documento_id, subvettore_id, login, stato_documento_id, file, modalita)
+            SELECT td.id, $subvettore_id, '$loginSql',
+                CASE
+                    WHEN (td.codice = 'manuale_vettore' OR LEFT(COALESCE(td.codice, ''), 16) = 'manuale_vettore_' OR ((td.codice IS NULL OR td.codice = '') AND LOWER(COALESCE(td.nome, '')) LIKE '%manuale%' AND LOWER(COALESCE(td.nome, '')) LIKE '%vettore%')) THEN 4
+                    ELSE 1
+                END,
+                CASE WHEN (td.codice = 'dichiarazione' OR LEFT(COALESCE(td.codice, ''), 14) = 'dichiarazione_' OR ((td.codice IS NULL OR td.codice = '') AND LOWER(COALESCE(td.nome, '')) LIKE '%dichiaraz%')) THEN NULL ELSE '$phSql' END,
+                CASE
+                    WHEN (td.codice = 'manuale_vettore' OR LEFT(COALESCE(td.codice, ''), 16) = 'manuale_vettore_' OR ((td.codice IS NULL OR td.codice = '') AND LOWER(COALESCE(td.nome, '')) LIKE '%manuale%' AND LOWER(COALESCE(td.nome, '')) LIKE '%vettore%')) THEN 'visione'
+                    ELSE 'firma'
+                END
             FROM tipi_documento td
             WHERE COALESCE(td.is_readonly, 0) = 1
               AND NOT EXISTS (
@@ -72,6 +80,44 @@ if (!function_exists('wiz_verdi_ensure_documenti')) {
                     AND (d.subvettore_autista_id IS NULL OR d.subvettore_autista_id = 0)
                     AND (d.subvettore_mezzo_id IS NULL OR d.subvettore_mezzo_id = 0)
               )
+        ", 'pigliacelli');
+        sc_exec_sql("
+            UPDATE documenti d
+            INNER JOIN tipi_documento td ON td.id = d.tipo_documento_id
+            SET d.modalita = CASE
+                    WHEN (td.codice = 'manuale_vettore' OR LEFT(COALESCE(td.codice, ''), 16) = 'manuale_vettore_' OR ((td.codice IS NULL OR td.codice = '') AND LOWER(COALESCE(td.nome, '')) LIKE '%manuale%' AND LOWER(COALESCE(td.nome, '')) LIKE '%vettore%')) THEN 'visione'
+                    ELSE 'firma'
+                END,
+                d.stato_documento_id = CASE
+                    WHEN d.firmato_il IS NOT NULL AND d.firmato_il <> '0000-00-00 00:00:00'
+                         AND NOT (td.codice = 'manuale_vettore' OR LEFT(COALESCE(td.codice, ''), 16) = 'manuale_vettore_' OR ((td.codice IS NULL OR td.codice = '') AND LOWER(COALESCE(td.nome, '')) LIKE '%manuale%' AND LOWER(COALESCE(td.nome, '')) LIKE '%vettore%')) THEN 7
+                    WHEN (td.codice = 'manuale_vettore' OR LEFT(COALESCE(td.codice, ''), 16) = 'manuale_vettore_' OR ((td.codice IS NULL OR td.codice = '') AND LOWER(COALESCE(td.nome, '')) LIKE '%manuale%' AND LOWER(COALESCE(td.nome, '')) LIKE '%vettore%'))
+                         AND d.presa_visione_at IS NOT NULL AND d.presa_visione_at <> '0000-00-00 00:00:00' THEN 6
+                    WHEN (td.codice = 'manuale_vettore' OR LEFT(COALESCE(td.codice, ''), 16) = 'manuale_vettore_' OR ((td.codice IS NULL OR td.codice = '') AND LOWER(COALESCE(td.nome, '')) LIKE '%manuale%' AND LOWER(COALESCE(td.nome, '')) LIKE '%vettore%')) THEN 4
+                    WHEN COALESCE(d.stato_documento_id, 0) = 2
+                         AND d.file IS NOT NULL AND TRIM(d.file) <> '' AND TRIM(d.file) <> '$phSql' THEN 5
+                    ELSE d.stato_documento_id
+                END
+            WHERE d.subvettore_id = $subvettore_id
+              AND COALESCE(td.is_readonly, 0) = 1
+              AND (d.subvettore_autista_id IS NULL OR d.subvettore_autista_id = 0)
+              AND (d.subvettore_mezzo_id IS NULL OR d.subvettore_mezzo_id = 0)
+              AND (d.modalita IS NULL OR TRIM(d.modalita) = '' OR LOWER(TRIM(d.modalita)) = 'upload')
+              AND COALESCE(d.stato_documento_id, 0) IN (1, 2)
+        ", 'pigliacelli');
+        sc_exec_sql("
+            UPDATE documenti d
+            INNER JOIN tipi_documento td ON td.id = d.tipo_documento_id
+            SET d.stato_documento_id = 6,
+                d.updated_at = NOW()
+            WHERE d.subvettore_id = $subvettore_id
+              AND COALESCE(td.is_readonly, 0) = 1
+              AND (d.subvettore_autista_id IS NULL OR d.subvettore_autista_id = 0)
+              AND (d.subvettore_mezzo_id IS NULL OR d.subvettore_mezzo_id = 0)
+              AND LOWER(TRIM(COALESCE(d.modalita, ''))) = 'visione'
+              AND d.presa_visione_at IS NOT NULL
+              AND d.presa_visione_at <> '0000-00-00 00:00:00'
+              AND COALESCE(d.stato_documento_id, 0) <> 6
         ", 'pigliacelli');
         sc_exec_sql("
             UPDATE documenti d
@@ -189,7 +235,7 @@ if (isset($_GET['from']) && strtolower(trim((string)$_GET['from'])) === 'firma')
             UPDATE documenti d
             INNER JOIN tipi_documento td ON td.id = d.tipo_documento_id
             SET d.firmato_il = NOW(),
-                d.stato_documento_id = 2,
+                d.stato_documento_id = IF(LOWER(TRIM(COALESCE(d.modalita, ''))) = 'firma', 7, 2),
                 d.data_scadenza = IF(
                     (td.codice = 'dichiarazione' OR LEFT(COALESCE(td.codice, ''), 14) = 'dichiarazione_' OR ((td.codice IS NULL OR td.codice = '') AND LOWER(td.nome) LIKE '%dichiaraz%'))
                     AND (d.data_scadenza IS NULL OR d.data_scadenza = '0000-00-00'),
@@ -366,7 +412,7 @@ if (!function_exists('wiz_verdi_sync_firmato_easygn')) {
                     UPDATE documenti d
                     INNER JOIN tipi_documento td ON td.id = d.tipo_documento_id
                     SET d.firmato_il = NOW(),
-                        d.stato_documento_id = 2,
+                        d.stato_documento_id = IF(LOWER(TRIM(COALESCE(d.modalita, ''))) = 'firma', 7, 2),
                         d.data_scadenza = IF(
                             (td.codice = 'dichiarazione' OR LEFT(COALESCE(td.codice, ''), 14) = 'dichiarazione_' OR ((td.codice IS NULL OR td.codice = '') AND LOWER(td.nome) LIKE '%dichiaraz%'))
                             AND (d.data_scadenza IS NULL OR d.data_scadenza = '0000-00-00'),

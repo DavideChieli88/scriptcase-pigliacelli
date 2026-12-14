@@ -1,7 +1,7 @@
 /**
  * form_documenti → onValidate
  * group_id = 2: file obbligatorio; data_scadenza obbligatoria salvo tipi con
- * scadenza fissa readonly (ANGA / RENTRI / Albo conto terzi) → forza data, non validare.
+ * scadenza_prefissata → forza data, non validare.
  * altri gruppi: subvettore_id obbligatorio.
  */
 
@@ -31,40 +31,36 @@ if (!$hasStaffGroupVal && $hasSubGroupVal) {
 $scadReadonlyFissa = false;
 if ($groupId === 2) {
     $tipoFixVal = isset({tipo_documento_id}) ? (int){tipo_documento_id} : 0;
-    $nomeFixVal = '';
-    $codiceFixVal = '';
+    $prefFixVal = '';
     if ($tipoFixVal > 0) {
         sc_lookup(rsDocFixVal, "
-            SELECT COALESCE(codice, ''), COALESCE(nome, '') FROM tipi_documento WHERE id = $tipoFixVal LIMIT 1
+            SELECT COALESCE(scadenza_prefissata, '')
+            FROM tipi_documento WHERE id = $tipoFixVal LIMIT 1
         ", 'pigliacelli');
-        $codiceFixVal = !empty({rsDocFixVal[0][0]}) ? strtolower(trim((string){rsDocFixVal[0][0]})) : '';
-        $nomeFixVal = !empty({rsDocFixVal[0][1]}) ? trim((string){rsDocFixVal[0][1]}) : '';
+        $prefFixVal = isset({rsDocFixVal[0][0]}) ? trim((string){rsDocFixVal[0][0]}) : '';
     }
-    $nFixVal = strtolower($nomeFixVal);
     $mdFixVal = '';
-    if ($codiceFixVal !== '') {
-        if (strpos($codiceFixVal, 'anga_ricevuta_') === 0 || strpos($codiceFixVal, 'rentri_ricevuta') === 0) {
-            $mdFixVal = '04-30';
-        } elseif(strpos($codiceFixVal, 'albo_ricevuta') === 0) {
-            $mdFixVal = '01-31';
-        }
-    } elseif($nFixVal !== '') {
-        if (strpos($nFixVal, 'ricevuta pagamento anga') === 0 || strpos($nFixVal, 'ricevuta pagamento rentri') === 0) {
-            $mdFixVal = '04-30';
-        } elseif(
-            strpos($nFixVal, 'ricevuta') !== false
-            && strpos($nFixVal, 'albo') !== false
-            && strpos($nFixVal, 'conto terzi') !== false
-        ) {
-            $mdFixVal = '01-31';
+    if (preg_match('/^(0[1-9]|[12][0-9]|3[01])-(0[1-9]|1[0-2])$/', $prefFixVal)) {
+        $ppFixVal = explode('-', $prefFixVal);
+        if (checkdate((int)$ppFixVal[1], (int)$ppFixVal[0], 2024)) {
+            $mdFixVal = sprintf('%02d-%02d', (int)$ppFixVal[1], (int)$ppFixVal[0]);
         }
     }
     if ($mdFixVal !== '') {
         $scadReadonlyFissa = true;
+        $mFixVal = (int)substr($mdFixVal, 0, 2);
+        $dFixVal = (int)substr($mdFixVal, 3, 2);
         $yFixVal = (int)date('Y');
-        $scadYmd = sprintf('%04d-%s', $yFixVal, $mdFixVal);
+        if (!checkdate($mFixVal, $dFixVal, $yFixVal)) {
+            $yFixVal++;
+        }
+        $scadYmd = sprintf('%04d-%02d-%02d', $yFixVal, $mFixVal, $dFixVal);
         if (date('Y-m-d') >= $scadYmd) {
-            $scadYmd = sprintf('%04d-%s', $yFixVal + 1, $mdFixVal);
+            $yFixVal++;
+            if (!checkdate($mFixVal, $dFixVal, $yFixVal)) {
+                $yFixVal++;
+            }
+            $scadYmd = sprintf('%04d-%02d-%02d', $yFixVal, $mFixVal, $dFixVal);
         }
         // Campo SC = Display ddmmyyyy: Y-m-d qui → "Dati non validi" dopo onValidate.
         {data_scadenza} = date('d/m/Y', strtotime($scadYmd));

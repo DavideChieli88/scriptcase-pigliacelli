@@ -149,6 +149,7 @@ if ($isManualeVettore) {
     sc_exec_sql("
         UPDATE documenti
         SET presa_visione_at = NOW(),
+            stato_documento_id = IF(LOWER(TRIM(COALESCE(modalita, ''))) = 'visione', 6, stato_documento_id),
             updated_at = NOW()
         WHERE id = " . (int)$documentoId . "
           AND (presa_visione_at IS NULL OR presa_visione_at = '0000-00-00 00:00:00')

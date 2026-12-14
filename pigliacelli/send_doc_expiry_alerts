@@ -505,7 +505,7 @@ $sql = "
     LEFT JOIN subvettori s ON s.id = d.subvettore_id
     WHERE d.data_scadenza IS NOT NULL
       AND d.file IS NOT NULL AND TRIM(d.file) <> ''
-      AND d.stato_documento_id IN (2, 3)
+      AND d.stato_documento_id IN (2, 3, 7)
       AND d.tipo_documento_id IN (
           SELECT DISTINCT tipo_documento_id FROM tipi_documento_alert WHERE active = 1
       )
@@ -704,7 +704,9 @@ if ({dsDea} === false) {
 }
 
 // Dichiarazioni: entro 7 giorni dalla scadenza (o già scadute) apre la bozza dell'anno dopo.
-// La mail resta sul match esatto. La bozza non ha data_scadenza, quindi non rientra qui.
+// data_scadenza del documento nuovo = scadenza della firmata + 1 anno.
+// Il file resta vuoto (stato 1): il PDF lo scrive dichiarazioni_pdf in firma.
+// Senza file non rientra nelle mail di questo job.
 $statRinnovi = 0;
 sc_lookup(rsDicRinnovo, "
     SELECT
@@ -718,7 +720,7 @@ sc_lookup(rsDicRinnovo, "
     INNER JOIN tipi_documento td ON td.id = d.tipo_documento_id
     INNER JOIN subvettori_dichiarazioni sd ON sd.documento_id = d.id
     WHERE (td.codice = 'dichiarazione' OR LEFT(COALESCE(td.codice, ''), 14) = 'dichiarazione_' OR ((td.codice IS NULL OR td.codice = '') AND LOWER(td.nome) LIKE '%dichiaraz%'))
-      AND d.stato_documento_id IN (2, 3)
+      AND d.stato_documento_id IN (2, 3, 7)
       AND d.file IS NOT NULL AND TRIM(d.file) <> ''
       AND d.data_scadenza IS NOT NULL
       AND d.data_scadenza <= DATE_ADD(CURDATE(), INTERVAL 7 DAY)
@@ -755,10 +757,19 @@ if (!empty({rsDicRinnovo})) {
         }
         sc_exec_sql("
             INSERT INTO documenti (
-                tipo_documento_id, subvettore_id, login, stato_documento_id, file, data_scadenza
-            ) VALUES (
-                $tipoId, $subId, '$loginSql', 1, NULL, NULL
+                tipo_documento_id, subvettore_id, login, stato_documento_id, file, data_scadenza, modalita
             )
+            SELECT
+                $tipoId,
+                $subId,
+                '$loginSql',
+                1,
+                NULL,
+                DATE_ADD(d.data_scadenza, INTERVAL 1 YEAR),
+                'firma'
+            FROM documenti d
+            WHERE d.id = $docOld
+            LIMIT 1
         ", 'pigliacelli');
         sc_lookup(rsDicRinnovoNewDoc, "SELECT LAST_INSERT_ID()", 'pigliacelli');
         $docNew = !empty({rsDicRinnovoNewDoc[0][0]}) ? (int){rsDicRinnovoNewDoc[0][0]} : 0;

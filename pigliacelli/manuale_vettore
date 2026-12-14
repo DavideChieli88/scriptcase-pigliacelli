@@ -354,7 +354,16 @@ if ($documentoId > 0 && $fullPath !== '' && is_readable($fullPath)) {
     $this->Db->Execute("
         UPDATE documenti
         SET file = " . $sqlQuote($pdfFileName) . ",
-            stato_documento_id = 2,
+            stato_documento_id = CASE
+                WHEN LOWER(TRIM(COALESCE(modalita, ''))) = 'visione' THEN 6
+                ELSE 2
+            END,
+            presa_visione_at = CASE
+                WHEN LOWER(TRIM(COALESCE(modalita, ''))) = 'visione'
+                     AND (presa_visione_at IS NULL OR presa_visione_at = '0000-00-00 00:00:00')
+                THEN NOW()
+                ELSE presa_visione_at
+            END,
             updated_at = NOW()
         WHERE id = " . (int)$documentoId . "
     ");

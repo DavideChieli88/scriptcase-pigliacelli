@@ -84,21 +84,26 @@ if ((int)[subvettoreId] <= 0) {
 }
 
 // Gli slot ANGA/RENTRI li creano onAfterInsert / onAfterUpdate del mezzo.
-// Qui si riempiono le scadenze fisse ancora vuote (ANGA/RENTRI 30/04, Albo 31/01).
+// Qui si riempiono le scadenze ancora vuote da tipi_documento.scadenza_prefissata.
 // Solo griglia (non inline): gli UPDATE con pconnect lasciano tx aperta e il Salva
 // della modale muore prima di onValidate (nessun log DOCS onValidate).
 if (!$wizIsInline && (int)[subvettoreId] > 0) {
-    $yFix = (int)date('Y');
-    $scad0430 = sprintf('%04d-04-30', $yFix);
-    if (date('Y-m-d') >= $scad0430) {
-        $scad0430 = sprintf('%04d-04-30', $yFix + 1);
-    }
-    $scad0131 = sprintf('%04d-01-31', $yFix);
-    if (date('Y-m-d') >= $scad0131) {
-        $scad0131 = sprintf('%04d-01-31', $yFix + 1);
-    }
     $subFix = (int)[subvettoreId];
-    $whereVuota = "
+    sc_exec_sql("
+        UPDATE documenti d
+        INNER JOIN tipi_documento t ON t.id = d.tipo_documento_id
+        SET d.data_scadenza = IF(
+            STR_TO_DATE(CONCAT(YEAR(CURDATE()), '-', SUBSTRING(t.scadenza_prefissata, 4, 2), '-', SUBSTRING(t.scadenza_prefissata, 1, 2)), '%Y-%m-%d') IS NULL
+            OR CURDATE() >= STR_TO_DATE(CONCAT(YEAR(CURDATE()), '-', SUBSTRING(t.scadenza_prefissata, 4, 2), '-', SUBSTRING(t.scadenza_prefissata, 1, 2)), '%Y-%m-%d'),
+            STR_TO_DATE(CONCAT(YEAR(CURDATE()) + 1, '-', SUBSTRING(t.scadenza_prefissata, 4, 2), '-', SUBSTRING(t.scadenza_prefissata, 1, 2)), '%Y-%m-%d'),
+            STR_TO_DATE(CONCAT(YEAR(CURDATE()), '-', SUBSTRING(t.scadenza_prefissata, 4, 2), '-', SUBSTRING(t.scadenza_prefissata, 1, 2)), '%Y-%m-%d')
+        )
+        WHERE d.subvettore_id = $subFix
+          AND t.scadenza_prefissata REGEXP '^(0[1-9]|[12][0-9]|3[01])-(0[1-9]|1[0-2])$'
+          AND (
+                STR_TO_DATE(CONCAT(YEAR(CURDATE()), '-', SUBSTRING(t.scadenza_prefissata, 4, 2), '-', SUBSTRING(t.scadenza_prefissata, 1, 2)), '%Y-%m-%d') IS NOT NULL
+             OR STR_TO_DATE(CONCAT(YEAR(CURDATE()) + 1, '-', SUBSTRING(t.scadenza_prefissata, 4, 2), '-', SUBSTRING(t.scadenza_prefissata, 1, 2)), '%Y-%m-%d') IS NOT NULL
+          )
           AND (d.subvettore_autista_id IS NULL OR d.subvettore_autista_id = 0)
           AND (d.subvettore_mezzo_id IS NULL OR d.subvettore_mezzo_id = 0)
           AND (
@@ -106,42 +111,6 @@ if (!$wizIsInline && (int)[subvettoreId] > 0) {
               OR d.data_scadenza = '0000-00-00'
               OR d.data_scadenza = '0000-00-00 00:00:00'
           )
-    ";
-    sc_exec_sql("
-        UPDATE documenti d
-        INNER JOIN tipi_documento t ON t.id = d.tipo_documento_id
-        SET d.data_scadenza = '$scad0430'
-        WHERE d.subvettore_id = $subFix
-          AND (
-                LEFT(COALESCE(t.codice, ''), 14) = 'anga_ricevuta_'
-             OR t.codice = 'rentri_ricevuta'
-             OR LEFT(COALESCE(t.codice, ''), 16) = 'rentri_ricevuta_'
-             OR (
-                    (t.codice IS NULL OR t.codice = '')
-                AND (
-                        LOWER(TRIM(t.nome)) LIKE 'ricevuta pagamento anga%'
-                     OR LOWER(TRIM(t.nome)) LIKE 'ricevuta pagamento rentri%'
-                    )
-                )
-          )
-          $whereVuota
-    ", 'pigliacelli');
-    sc_exec_sql("
-        UPDATE documenti d
-        INNER JOIN tipi_documento t ON t.id = d.tipo_documento_id
-        SET d.data_scadenza = '$scad0131'
-        WHERE d.subvettore_id = $subFix
-          AND (
-                t.codice = 'albo_ricevuta'
-             OR LEFT(COALESCE(t.codice, ''), 14) = 'albo_ricevuta_'
-             OR (
-                    (t.codice IS NULL OR t.codice = '')
-                AND LOWER(TRIM(t.nome)) LIKE '%ricevuta%'
-                AND LOWER(TRIM(t.nome)) LIKE '%albo%'
-                AND LOWER(TRIM(t.nome)) LIKE '%conto terzi%'
-                )
-          )
-          $whereVuota
     ", 'pigliacelli');
     try {
         sc_exec_sql('COMMIT', 'pigliacelli');

@@ -1,0 +1,39 @@
+/**
+ * form_tipi_documento → onValidate
+ *
+ * scadenza_prefissata è opzionale. Vuoto resta NULL.
+ * Formato salvato e mostrato: GG-MM, es. 30-12 = 30 dicembre.
+ * Se il valore è già ribaltato (12-30, con il giorno > 12 in seconda posizione), lo rimette in GG-MM.
+ * Se giorno e mese sono entrambi <= 12, resta come scritto (05-11 = 5 novembre).
+ *
+ * Incollare solo dopo aver aggiunto il campo al form. Senza il campo, {scadenza_prefissata} va in errore.
+ */
+
+$raw = isset({scadenza_prefissata}) ? trim((string){scadenza_prefissata}) : '';
+if ($raw === '' || strcasecmp($raw, 'null') === 0) {
+    {scadenza_prefissata} = '';
+    return;
+}
+
+$norm = '';
+if (preg_match('/^(\d{1,2})[\/\-.](\d{1,2})(?:[\/\-.]\d{2,4})?$/', $raw, $pm)) {
+    $a = (int)$pm[1];
+    $b = (int)$pm[2];
+    if ($b > 12 && $a >= 1 && $a <= 12) {
+        $day = $b;
+        $month = $a;
+    } else {
+        $day = $a;
+        $month = $b;
+    }
+    if ($month >= 1 && $month <= 12 && checkdate($month, $day, 2024)) {
+        $norm = sprintf('%02d-%02d', $day, $month);
+    }
+}
+
+if ($norm === '') {
+    sc_error_message('Scadenza prefissata: giorno-mese, ad esempio 30-12. Lascia vuoto se non serve.');
+    return;
+}
+
+{scadenza_prefissata} = $norm;

@@ -103,52 +103,42 @@ if ($isInline) {
 sc_field_display({in_possesso}, 'off');
 
 // Modale edit (*_inline): sc_field_readonly in onLoadRecord spesso non tiene
-// sul datepicker. Qui si ripete autofill + readonly per ANGA/RENTRI/Albo.
+// sul datepicker. Qui si ripete autofill + readonly se c'è scadenza_prefissata.
 if ($isInline) {
     $tipoIdLoad = isset({tipo_documento_id}) ? (int){tipo_documento_id} : 0;
-    $nomeTipoLoad = '';
-    $codiceTipoLoad = '';
+    $prefTipoLoad = '';
     if ($tipoIdLoad > 0) {
         sc_lookup(rsDocWizScadNome, "
-            SELECT COALESCE(codice, ''), COALESCE(nome, '')
+            SELECT COALESCE(scadenza_prefissata, '')
             FROM tipi_documento
             WHERE id = $tipoIdLoad
             LIMIT 1
         ", 'pigliacelli');
-        $codiceTipoLoad = !empty({rsDocWizScadNome[0][0]})
-            ? strtolower(trim((string){rsDocWizScadNome[0][0]}))
-            : '';
-        $nomeTipoLoad = !empty({rsDocWizScadNome[0][1]})
-            ? trim((string){rsDocWizScadNome[0][1]})
+        $prefTipoLoad = isset({rsDocWizScadNome[0][0]})
+            ? trim((string){rsDocWizScadNome[0][0]})
             : '';
     }
-    $nLoad = strtolower($nomeTipoLoad);
     $mdLoad = '';
-    if ($codiceTipoLoad !== '') {
-        if (strpos($codiceTipoLoad, 'anga_ricevuta_') === 0 || strpos($codiceTipoLoad, 'rentri_ricevuta') === 0) {
-            $mdLoad = '04-30';
-        } elseif (strpos($codiceTipoLoad, 'albo_ricevuta') === 0) {
-            $mdLoad = '01-31';
-        }
-    } elseif ($nLoad !== '') {
-        if (
-            strpos($nLoad, 'ricevuta pagamento anga') === 0
-            || strpos($nLoad, 'ricevuta pagamento rentri') === 0
-        ) {
-            $mdLoad = '04-30';
-        } elseif (
-            strpos($nLoad, 'ricevuta') !== false
-            && strpos($nLoad, 'albo') !== false
-            && strpos($nLoad, 'conto terzi') !== false
-        ) {
-            $mdLoad = '01-31';
+    if (preg_match('/^(0[1-9]|[12][0-9]|3[01])-(0[1-9]|1[0-2])$/', $prefTipoLoad)) {
+        $ppLoad = explode('-', $prefTipoLoad);
+        if (checkdate((int)$ppLoad[1], (int)$ppLoad[0], 2024)) {
+            $mdLoad = sprintf('%02d-%02d', (int)$ppLoad[1], (int)$ppLoad[0]);
         }
     }
     if ($mdLoad !== '') {
+        $mLoad = (int)substr($mdLoad, 0, 2);
+        $dLoad = (int)substr($mdLoad, 3, 2);
         $yLoad = (int)date('Y');
-        $scadLoad = sprintf('%04d-%s', $yLoad, $mdLoad);
+        if (!checkdate($mLoad, $dLoad, $yLoad)) {
+            $yLoad++;
+        }
+        $scadLoad = sprintf('%04d-%02d-%02d', $yLoad, $mLoad, $dLoad);
         if (date('Y-m-d') >= $scadLoad) {
-            $scadLoad = sprintf('%04d-%s', $yLoad + 1, $mdLoad);
+            $yLoad++;
+            if (!checkdate($mLoad, $dLoad, $yLoad)) {
+                $yLoad++;
+            }
+            $scadLoad = sprintf('%04d-%02d-%02d', $yLoad, $mLoad, $dLoad);
         }
         {data_scadenza} = $scadLoad;
         sc_field_readonly({data_scadenza}, 'on');

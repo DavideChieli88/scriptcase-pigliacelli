@@ -278,6 +278,9 @@ if ($needReload) {
     sc_redir('grid_dichiarazioni_subvettore', subvettoreId=[subvettoreId]);
 }
 
+sc_reset_apl_conf('grid_subvettori_dichiarazioni', 'lig_edit');
+sc_reset_apl_conf('grid_dichiarazioni_subvettore', 'lig_edit');
+
 if (!empty($_SESSION['wizard_flash_msg'])) {
     $flash = trim((string)$_SESSION['wizard_flash_msg']);
     unset($_SESSION['wizard_flash_msg']);

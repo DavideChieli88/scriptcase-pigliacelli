@@ -11,7 +11,7 @@
  *
  * Niente COMMIT (versione che funzionava su questo form).
  *
- * Wizard subvettore: forza scadenze ANGA/RENTRI 30/04, Albo 31/01.
+ * Wizard subvettore: scadenza fissa solo da tipi_documento.scadenza_prefissata (GG-MM).
  */
 
 $err = array();
@@ -49,45 +49,40 @@ sc_log_add(
 $tipoId = isset({tipo_documento_id}) ? (int){tipo_documento_id} : 0;
 $isMandatory    = 0;
 $isFlagPossesso = 0;
-$nomeTipoDoc    = '';
-$codiceTipoDoc  = '';
+$prefTipoDoc    = '';
 if ($tipoId > 0) {
     sc_lookup(rsWizDocTipoMand, "
-        SELECT COALESCE(mandatory, 0), COALESCE(flag_possesso, 0), COALESCE(codice, ''), COALESCE(nome, '')
+        SELECT COALESCE(mandatory, 0), COALESCE(flag_possesso, 0), COALESCE(scadenza_prefissata, '')
         FROM tipi_documento
         WHERE id = $tipoId
         LIMIT 1
     ", 'pigliacelli');
     $isMandatory    = !empty({rsWizDocTipoMand[0][0]}) ? (int){rsWizDocTipoMand[0][0]} : 0;
     $isFlagPossesso = !empty({rsWizDocTipoMand[0][1]}) ? (int){rsWizDocTipoMand[0][1]} : 0;
-    $codiceTipoDoc  = !empty({rsWizDocTipoMand[0][2]}) ? strtolower(trim((string){rsWizDocTipoMand[0][2]})) : '';
-    $nomeTipoDoc    = !empty({rsWizDocTipoMand[0][3]}) ? trim((string){rsWizDocTipoMand[0][3]}) : '';
+    $prefTipoDoc    = isset({rsWizDocTipoMand[0][2]}) ? trim((string){rsWizDocTipoMand[0][2]}) : '';
 }
 
-$nFix = strtolower($nomeTipoDoc);
 $mdFix = '';
-if ($codiceTipoDoc !== '') {
-    if (strpos($codiceTipoDoc, 'anga_ricevuta_') === 0 || strpos($codiceTipoDoc, 'rentri_ricevuta') === 0) {
-        $mdFix = '04-30';
-    } elseif (strpos($codiceTipoDoc, 'albo_ricevuta') === 0) {
-        $mdFix = '01-31';
-    }
-} elseif ($nFix !== '') {
-    if (strpos($nFix, 'ricevuta pagamento anga') === 0 || strpos($nFix, 'ricevuta pagamento rentri') === 0) {
-        $mdFix = '04-30';
-    } elseif (
-        strpos($nFix, 'ricevuta') !== false
-        && strpos($nFix, 'albo') !== false
-        && strpos($nFix, 'conto terzi') !== false
-    ) {
-        $mdFix = '01-31';
+if (preg_match('/^(0[1-9]|[12][0-9]|3[01])-(0[1-9]|1[0-2])$/', $prefTipoDoc)) {
+    $ppFix = explode('-', $prefTipoDoc);
+    if (checkdate((int)$ppFix[1], (int)$ppFix[0], 2024)) {
+        $mdFix = sprintf('%02d-%02d', (int)$ppFix[1], (int)$ppFix[0]);
     }
 }
 if ($mdFix !== '') {
+    $mFix = (int)substr($mdFix, 0, 2);
+    $dFix = (int)substr($mdFix, 3, 2);
     $yFix = (int)date('Y');
-    $scadFissa = sprintf('%04d-%s', $yFix, $mdFix);
+    if (!checkdate($mFix, $dFix, $yFix)) {
+        $yFix++;
+    }
+    $scadFissa = sprintf('%04d-%02d-%02d', $yFix, $mFix, $dFix);
     if (date('Y-m-d') >= $scadFissa) {
-        $scadFissa = sprintf('%04d-%s', $yFix + 1, $mdFix);
+        $yFix++;
+        if (!checkdate($mFix, $dFix, $yFix)) {
+            $yFix++;
+        }
+        $scadFissa = sprintf('%04d-%02d-%02d', $yFix, $mFix, $dFix);
     }
     {data_scadenza} = $scadFissa;
 }

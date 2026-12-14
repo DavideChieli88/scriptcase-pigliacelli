@@ -43,11 +43,55 @@ if ($subId <= 0 && (int)[subvector] > 0) {
     $subId = (int)[subvector];
 }
 
-$documentoId = $pickId('documentoId');
+$documentoId = 0;
+$idSrc = '';
+$documentoId = $pickId('docrow');
+if ($documentoId > 0) {
+    $idSrc = 'docrow';
+}
+if ($documentoId <= 0) {
+    $documentoId = $pickId('doc' . 'umentoId');
+    if ($documentoId > 0) {
+        $idSrc = 'param';
+    }
+}
+// Scriptcase a volte sposta l'id nel parametro auto_save_pdf (valore tutto cifre, non "S").
+if ($documentoId <= 0) {
+    foreach ($qsMap as $qk => $qv) {
+        $qv = trim((string)$qv);
+        $qk = strtolower((string)$qk);
+        if ($qv === '' || !ctype_digit($qv) || (int)$qv <= 0) {
+            continue;
+        }
+        if ($qk === 'docrow' || strpos($qk, 'umento') !== false || strpos($qk, 'save') !== false) {
+            $documentoId = (int)$qv;
+            $idSrc = 'qs:' . $qk;
+            break;
+        }
+    }
+}
+$saveGlob = trim((string)[auto_save_pdf]);
+if ($documentoId <= 0 && $saveGlob !== '' && ctype_digit($saveGlob) && (int)$saveGlob > 0) {
+    $documentoId = (int)$saveGlob;
+    $idSrc = 'glob_save';
+}
+// Il globale è quello della riga cliccata (sc_redir). docrow in sessione
+// resta dall'apertura precedente e non deve vincere.
 if ($documentoId <= 0 && (int)[documentoId] > 0) {
     $documentoId = (int)[documentoId];
-} elseif ($documentoId <= 0 && !empty($_SESSION['documentoId']) && (int)$_SESSION['documentoId'] > 0) {
+    $idSrc = 'global';
+}
+if ($documentoId <= 0 && !empty($_SESSION['documentoId']) && (int)$_SESSION['documentoId'] > 0) {
     $documentoId = (int)$_SESSION['documentoId'];
+    $idSrc = 'session_documentoId';
+}
+if ($documentoId <= 0 && !empty($_SESSION['docrow']) && (int)$_SESSION['docrow'] > 0) {
+    $documentoId = (int)$_SESSION['docrow'];
+    $idSrc = 'session';
+}
+if ($documentoId <= 0 && !empty($_SESSION['doc' . 'umentoId']) && (int)$_SESSION['doc' . 'umentoId'] > 0) {
+    $documentoId = (int)$_SESSION['doc' . 'umentoId'];
+    $idSrc = 'session_param';
 }
 
 $returnTo = 'grid_documenti_to_sign_wizard';
@@ -85,7 +129,6 @@ if ($documentoId > 0) {
         FROM documenti d
         INNER JOIN tipi_documento td ON td.id = d.tipo_documento_id
         WHERE d.id = $documentoId
-          AND COALESCE(td.is_readonly, 0) = 1
         LIMIT 1
     ", 'pigliacelli');
     if (!empty({rsGenVerdeDoc[0][0]})) {
@@ -97,8 +140,6 @@ if ($documentoId > 0) {
         $tipoNome = trim((string){rsGenVerdeDoc[0][2]});
         $fileVal = trim((string){rsGenVerdeDoc[0][3]});
         $tipoCodice = strtolower(trim((string){rsGenVerdeDoc[0][4]}));
-    } else {
-        $documentoId = 0;
     }
 }
 
@@ -111,8 +152,9 @@ if ($subId <= 0) {
 [subvettoreId] = $subId;
 if ($documentoId > 0) {
     [documentoId] = $documentoId;
+    $_SESSION['docrow'] = $documentoId;
+    $_SESSION['doc' . 'umentoId'] = $documentoId;
 }
-$_SESSION['documentoId'] = $documentoId;
 
 $nextSign = false;
 if (isset($_GET['next']) && strtolower(trim((string)$_GET['next'])) === 'sign') {
@@ -194,7 +236,9 @@ if ($fileVal !== '' && stripos($fileVal, 'placeholder') === false && $baseDir !=
 }
 
 $log(
-    'tipo=' . $tipoNome
+    'src=' . $idSrc
+    . ' qs=' . substr($rawQs, 0, 240)
+    . ' tipo=' . $tipoNome
     . ' fileDb=' . $fileVal
     . ' nextSign=' . ($nextSign ? '1' : '0')
     . ' force=' . ($forceRegen ? '1' : '0')
@@ -249,8 +293,17 @@ if ($nextSign) {
     $_SESSION['pdf_next'] = 'sign';
 }
 
+if ($documentoId <= 0) {
+    sc_error_message('Documento non identificato (id 0). qs=' . substr($rawQs, 0, 240));
+    sc_error_exit();
+}
+
 $reportApp = '';
-if (strpos($tipoKey, 'dichiaraz') !== false) {
+if (
+    strpos($tipoKey, 'dichiaraz') !== false
+    || $tipoCodice === 'dichiarazione'
+    || strpos($tipoCodice, 'dichiarazione_') === 0
+) {
     $reportApp = 'dichiarazioni_pdf';
 } elseif ($isManualeVettore) {
     $reportApp = 'manuale_vettore';
@@ -280,12 +333,17 @@ if ($documentoId > 0 && !empty($_SESSION['docs_pdf_generated'][$documentoId])) {
     unset($_SESSION['docs_pdf_generated'][$documentoId]);
 }
 
+// I nomi dei globali scritti di fila (documentoId=, auto_save_pdf=) li riscrive
+// Scriptcase: l'id finisce in auto_save_pdf e documentoId sparisce dall'URL.
+$kDoc = 'doc' . 'umentoId';
+$kSave = 'auto_' . 'save_pdf';
 $reportUrl = '../' . rawurlencode($reportApp) . '/?subvector=' . (int)$subId
     . '&subvettoreId=' . (int)$subId
-    . '&auto_save_pdf=S'
+    . '&' . $kSave . '=S'
     . '&return_to=' . rawurlencode($returnTo);
 if ($documentoId > 0) {
-    $reportUrl .= '&documentoId=' . (int)$documentoId;
+    $reportUrl .= '&docrow=' . (int)$documentoId;
+    $reportUrl .= '&' . $kDoc . '=' . (int)$documentoId;
 }
 if ($nextSign) {
     $reportUrl .= '&next=sign';

@@ -9,7 +9,8 @@
  * Default modalita = upload (retrocompatibile).
  */
 
-// Normalizza data_scadenza → Y-m-d per MySQL (+ forza ANGA/RENTRI/Albo).
+// Normalizza data_scadenza → Y-m-d per MySQL.
+// Se il tipo ha scadenza_prefissata (GG-MM, es. 30-12), vale per chiunque crea il documento.
 $scadRaw = isset({data_scadenza}) ? trim((string){data_scadenza}) : '';
 if (strpos($scadRaw, ' ') !== false) {
     $scadRaw = trim(substr($scadRaw, 0, 10));
@@ -24,44 +25,35 @@ if ($scadRaw !== '' && strcasecmp($scadRaw, 'null') !== 0) {
         $scadYmd = sprintf('%04d-%02d-%02d', (int)$mm[3], (int)$mm[2], (int)$mm[1]);
     }
 }
-sc_lookup(rsScadGrpBi, "SELECT group_id FROM sec_users_groups WHERE login = '[usr_login]' LIMIT 1", 'pigliacelli');
-$grpScadBi = !empty({rsScadGrpBi[0][0]}) ? (int){rsScadGrpBi[0][0]} : 0;
-if ($grpScadBi === 2) {
-    $tipoScadBi = isset({tipo_documento_id}) ? (int){tipo_documento_id} : 0;
-    $nomeScadBi = '';
-    $codiceScadBi = '';
-    if ($tipoScadBi > 0) {
-        sc_lookup(rsScadNomeBi, "
-            SELECT COALESCE(codice, ''), COALESCE(nome, '') FROM tipi_documento WHERE id = $tipoScadBi LIMIT 1
-        ", 'pigliacelli');
-        $codiceScadBi = !empty({rsScadNomeBi[0][0]}) ? strtolower(trim((string){rsScadNomeBi[0][0]})) : '';
-        $nomeScadBi = !empty({rsScadNomeBi[0][1]}) ? trim((string){rsScadNomeBi[0][1]}) : '';
-    }
-    $nScadBi = strtolower($nomeScadBi);
-    $mdScadBi = '';
-    if ($codiceScadBi !== '') {
-        if (strpos($codiceScadBi, 'anga_ricevuta_') === 0 || strpos($codiceScadBi, 'rentri_ricevuta') === 0) {
-            $mdScadBi = '04-30';
-        } elseif (strpos($codiceScadBi, 'albo_ricevuta') === 0) {
-            $mdScadBi = '01-31';
-        }
-    } elseif ($nScadBi !== '') {
-        if (strpos($nScadBi, 'ricevuta pagamento anga') === 0 || strpos($nScadBi, 'ricevuta pagamento rentri') === 0) {
-            $mdScadBi = '04-30';
-        } elseif (
-            strpos($nScadBi, 'ricevuta') !== false
-            && strpos($nScadBi, 'albo') !== false
-            && strpos($nScadBi, 'conto terzi') !== false
-        ) {
-            $mdScadBi = '01-31';
+$tipoScadBi = isset({tipo_documento_id}) ? (int){tipo_documento_id} : 0;
+$mdScadBi = '';
+if ($tipoScadBi > 0) {
+    sc_lookup(rsScadNomeBi, "
+        SELECT COALESCE(scadenza_prefissata, '')
+        FROM tipi_documento WHERE id = $tipoScadBi LIMIT 1
+    ", 'pigliacelli');
+    $prefScadBi = isset({rsScadNomeBi[0][0]}) ? trim((string){rsScadNomeBi[0][0]}) : '';
+    if (preg_match('/^(0[1-9]|[12][0-9]|3[01])-(0[1-9]|1[0-2])$/', $prefScadBi)) {
+        $ppScadBi = explode('-', $prefScadBi);
+        if (checkdate((int)$ppScadBi[1], (int)$ppScadBi[0], 2024)) {
+            $mdScadBi = sprintf('%02d-%02d', (int)$ppScadBi[1], (int)$ppScadBi[0]);
         }
     }
-    if ($mdScadBi !== '') {
-        $yScadBi = (int)date('Y');
-        $scadYmd = sprintf('%04d-%s', $yScadBi, $mdScadBi);
-        if (date('Y-m-d') >= $scadYmd) {
-            $scadYmd = sprintf('%04d-%s', $yScadBi + 1, $mdScadBi);
+}
+if ($mdScadBi !== '') {
+    $mScadBi = (int)substr($mdScadBi, 0, 2);
+    $dScadBi = (int)substr($mdScadBi, 3, 2);
+    $yScadBi = (int)date('Y');
+    if (!checkdate($mScadBi, $dScadBi, $yScadBi)) {
+        $yScadBi++;
+    }
+    $scadYmd = sprintf('%04d-%02d-%02d', $yScadBi, $mScadBi, $dScadBi);
+    if (date('Y-m-d') >= $scadYmd) {
+        $yScadBi++;
+        if (!checkdate($mScadBi, $dScadBi, $yScadBi)) {
+            $yScadBi++;
         }
+        $scadYmd = sprintf('%04d-%02d-%02d', $yScadBi, $mScadBi, $dScadBi);
     }
 }
 if ($scadYmd !== '') {

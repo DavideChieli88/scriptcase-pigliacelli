@@ -30,7 +30,17 @@ I file `form_documenti_v2_*` nel repo sono la **sorgente da incollare** nell’a
    - INSERT + `upload` → nasconde `{file}`  
    - INSERT + `visione`/`firma` → mostra `{file}`  
    - UPDATE → file on
-6. Genera / deploy **`form_documenti`** + **`blank_posiziona_firme_pdf`** + `grid_documenti`
+6. Campo **`tipo_documento_id` → onChange Ajax**: `form_documenti_v2_tipo_documento_id_onChange`  
+   - se il tipo ha `scadenza_prefissata` (`GG-MM`, es. `30-12`), compila `data_scadenza` (anno corrente, o il successivo se quel giorno è già passato)  
+   - il salvataggio la riscrive comunque in onBeforeInsert
+7. Genera / deploy **`form_documenti`** + **`blank_posiziona_firme_pdf`** + `grid_documenti`
+
+### Scadenza prefissata
+
+- Migration: `migration_tipi_documento_scadenza_prefissata.sql` (prima degli eventi che leggono la colonna).
+- Su **`form_tipi_documento`**: campo testo `scadenza_prefissata`, nullable, più onValidate `form_tipi_documento_onValidate`.
+- Formato salvato e mostrato: `30-12` = 30 dicembre. Vuoto = nessuna data fissa.
+- La migration mette `30-04` sulle ricevute ANGA/RENTRI e `31-01` sulla ricevuta Albo, senza sovrascrivere un valore già presente. Un valore già salvato al contrario (`12-30`, `04-30`, `01-31`) viene rimesso in giorno-mese. Il PHP non calcola più quelle date da `codice` o dal nome.
 
 ### Visibilità `file` (attesa)
 | Contesto | file |

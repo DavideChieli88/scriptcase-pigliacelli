@@ -1,0 +1,77 @@
+/**
+ * form_documenti → campo tipo_documento_id → onChange (Ajax)
+ * Sorgente repo: form_documenti_v2_tipo_documento_id_onChange
+ *
+ * Se il tipo ha scadenza_prefissata (GG-MM, es. 30-12), mostra data_scadenza su quel
+ * giorno-mese: anno corrente se la data è ancora avanti, altrimenti l'anno dopo.
+ * In inserimento vale anche per lo staff che richiede il documento al subvettore.
+ * Il salvataggio riscrive la data in onBeforeInsert / onBeforeUpdate (il POST
+ * di un campo bloccato spesso arriva vuoto).
+ * In Ajax la data va in Y-m-d: dd/mm/yyyy sulla maschera GG/MM/AAAA esce storpiata
+ * (es. 30/04/2027 → 204/30/0).
+ */
+
+$idDoc = isset({id}) ? (int){id} : 0;
+$isInsert = ($idDoc <= 0);
+
+$groupId = 0;
+sc_lookup(rsTipoGrp, "SELECT group_id FROM sec_users_groups WHERE login = '[usr_login]' LIMIT 1", 'pigliacelli');
+if (!empty({rsTipoGrp[0][0]})) {
+    $groupId = (int){rsTipoGrp[0][0]};
+}
+
+$tipoId = isset({tipo_documento_id}) ? (int){tipo_documento_id} : 0;
+$md = '';
+if ($tipoId > 0) {
+    sc_lookup(rsTipoScad, "
+        SELECT COALESCE(scadenza_prefissata, '')
+        FROM tipi_documento
+        WHERE id = $tipoId
+        LIMIT 1
+    ", 'pigliacelli');
+    $pref = isset({rsTipoScad[0][0]}) ? trim((string){rsTipoScad[0][0]}) : '';
+    if (preg_match('/^(0[1-9]|[12][0-9]|3[01])-(0[1-9]|1[0-2])$/', $pref)) {
+        $pp = explode('-', $pref);
+        if (checkdate((int)$pp[1], (int)$pp[0], 2024)) {
+            $md = sprintf('%02d-%02d', (int)$pp[1], (int)$pp[0]);
+        }
+    }
+}
+
+$scad = '';
+$applica = ($md !== '' && ($isInsert || $groupId === 2));
+if ($applica) {
+    $m = (int)substr($md, 0, 2);
+    $d = (int)substr($md, 3, 2);
+    $y = (int)date('Y');
+    if (!checkdate($m, $d, $y)) {
+        $y++;
+    }
+    $scad = sprintf('%04d-%02d-%02d', $y, $m, $d);
+    if (date('Y-m-d') >= $scad) {
+        $y++;
+        if (!checkdate($m, $d, $y)) {
+            $y++;
+        }
+        $scad = sprintf('%04d-%02d-%02d', $y, $m, $d);
+    }
+    {data_scadenza} = $scad;
+} elseif ($isInsert) {
+    {data_scadenza} = '';
+}
+
+if (function_exists('sc_ajax_javascript')) {
+    $lock = ($scad !== '') ? '1' : '0';
+    sc_ajax_javascript(
+        "(function(){"
+        . "function pick(){return document.getElementById('id_sc_field_data_scadenza')"
+        . "||document.getElementById('sc_data_scadenza')"
+        . "||document.querySelector('input[name=\"data_scadenza\"]');}"
+        . "function apply(){var e=pick();if(!e)return;"
+        . "e.disabled=false;e.removeAttribute('disabled');"
+        . "if('" . $lock . "'==='1'){e.readOnly=true;e.setAttribute('readonly','readonly');e.style.backgroundColor='#eeeeee';}"
+        . "else{e.readOnly=false;e.removeAttribute('readonly');e.style.backgroundColor='';}}"
+        . "apply();"
+        . "})();"
+    );
+}

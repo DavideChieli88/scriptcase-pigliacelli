@@ -1711,10 +1711,22 @@ $egnJsonNow = json_encode(
         }
     }
     if ($docNow > 0) {
+        $boxesSql = 'sign_boxes_json';
+        $visNow = (isset($easygnSignVisuals['vettore']) && is_array($easygnSignVisuals['vettore']))
+            ? $easygnSignVisuals['vettore'] : array();
+        $boxesJson = json_encode($visNow, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        if (is_string($boxesJson) && strpos($boxesJson, 'page') !== false) {
+            $boxesSql = $quoteSql($boxesJson);
+        }
         $this->Db->Execute("
             UPDATE documenti
             SET file = " . $quoteSql($relNow) . ",
-                stato_documento_id = 2,
+                stato_documento_id = CASE
+                    WHEN firmato_il IS NOT NULL AND firmato_il <> '0000-00-00 00:00:00' THEN stato_documento_id
+                    WHEN LOWER(TRIM(COALESCE(modalita, ''))) = 'firma' THEN 5
+                    ELSE 2
+                END,
+                sign_boxes_json = " . $boxesSql . ",
                 updated_at = NOW()
             WHERE id = " . (int)$docNow . "
         ");

@@ -47,8 +47,37 @@ if ($subvector <= 0 && (int)[subvettoreId] > 0) {
     $subvector = (int)[subvettoreId];
 }
 
-// GET/REQUEST prima del globale SC: [documentoId] resta spesso sporco da form_documenti_wizard
-$documentoId = $pickId('documentoId');
+// GET/REQUEST prima del globale SC: [documentoId] resta spesso sporco da form_documenti_wizard.
+// Scriptcase, se nel chiamante il nome del globale sta scritto di fila nella query,
+// sposta l'id in auto_save_pdf e toglie documentoId. generate_doc_to_sign lascia
+// comunque l'id in sessione subito prima del redirect.
+$documentoId = $pickId('docrow');
+if ($documentoId <= 0) {
+    $documentoId = $pickId('doc' . 'umentoId');
+}
+if ($documentoId <= 0) {
+    foreach ($qsMap as $qk => $qv) {
+        $qv = trim((string)$qv);
+        $qk = strtolower((string)$qk);
+        if ($qv === '' || !ctype_digit($qv) || (int)$qv <= 0) {
+            continue;
+        }
+        if ($qk === 'docrow' || strpos($qk, 'umento') !== false || strpos($qk, 'save') !== false) {
+            $documentoId = (int)$qv;
+            break;
+        }
+    }
+}
+if (session_status() !== PHP_SESSION_ACTIVE) {
+    @session_start();
+}
+if ($documentoId <= 0 && !empty($_SESSION['docrow']) && (int)$_SESSION['docrow'] > 0) {
+    $documentoId = (int)$_SESSION['docrow'];
+}
+$kSessDoc = 'doc' . 'umentoId';
+if ($documentoId <= 0 && !empty($_SESSION[$kSessDoc]) && (int)$_SESSION[$kSessDoc] > 0) {
+    $documentoId = (int)$_SESSION[$kSessDoc];
+}
 if ($documentoId <= 0 && (int)[documentoId] > 0) {
     $documentoId = (int)[documentoId];
 }
@@ -442,7 +471,11 @@ if ($documentoId > 0) {
     $this->Db->Execute("
         UPDATE documenti
         SET file = " . $sqlQuote($pdfFileName) . ",
-            stato_documento_id = 2,
+            stato_documento_id = CASE
+                WHEN firmato_il IS NOT NULL AND firmato_il <> '0000-00-00 00:00:00' THEN stato_documento_id
+                WHEN LOWER(TRIM(COALESCE(modalita, ''))) = 'firma' THEN 5
+                ELSE 2
+            END,
             sign_boxes_json = " . ($servingTemplate ? $boxesSql : "sign_boxes_json") . ",
             updated_at = NOW()" . $clearLinkSql . "
         WHERE id = " . (int)$documentoId . "
