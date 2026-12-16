@@ -141,8 +141,8 @@ if ($docId <= 0) {
 
 if ($tipoId !== 1 && $tipoId !== 2 && $tipoId !== 3) {
     sc_error_message('Il pre-invio template vale per il contratto quadro e per le appendici (tipi 1, 2 e 3).');
-    if (isset([contratti_return_app]) && trim((string)[contratti_return_app]) === 'grid_subvettori_contratti_by_subvettore_id') {
-        sc_redir('grid_subvettori_contratti_by_subvettore_id');
+    if (isset([contratti_return_app]) && in_array(trim((string)[contratti_return_app]), array('grid_subvettori_contratti_by_subvector_id', 'grid_subvettori_contratti_by_subvettore_id'), true)) {
+        sc_redir('grid_subvettori_contratti_by_subvector_id');
     } else {
         sc_redir('grid_contratti');
     }

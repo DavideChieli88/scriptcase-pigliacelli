@@ -111,12 +111,23 @@ sc_commit_trans('pigliacelli');
 [subvettoreId] = $subId;
 [subvector] = $subId;
 
+// Esci del blank firme torna alla grid da cui è partito il pre-invio.
+// Il nome in Scriptcase è by_subvector_id (sec_apps). by_subvettore_id non esiste e dà Not Found.
+$returnApp = 'grid_contratti';
+if (isset([contratti_return_app])) {
+    $contrattiReturnRaw = trim((string)[contratti_return_app]);
+    if ($contrattiReturnRaw === 'grid_subvettori_contratti_by_subvector_id'
+        || $contrattiReturnRaw === 'grid_subvettori_contratti_by_subvettore_id') {
+        $returnApp = 'grid_subvettori_contratti_by_subvector_id';
+    }
+}
+
 // auto_save via SESSION (non globale SC: altrimenti "Mancano variabili globali: auto_save_pdf")
 $qsFirme = 'contrattoId=' . (int)$docId
     . '&subvettoreId=' . (int)$subId
     . '&target=contratti'
     . '&next_app=send_magic_link'
-    . '&return_app=grid_contratti';
+    . '&return_app=' . rawurlencode($returnApp);
 $_SESSION['pdf_auto_save'] = 'S';
 $_SESSION['pdf_redirect_after'] = '../blank_posiziona_firme_pdf/?' . $qsFirme;
 

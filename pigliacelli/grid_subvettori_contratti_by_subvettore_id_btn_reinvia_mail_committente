@@ -281,7 +281,7 @@ if ($stato !== 5) {
     if (function_exists('sc_ajax_javascript')) {
         sc_ajax_javascript("try{nm_gp_submit('','','',false);}catch(e){location.reload();}");
     } else {
-        sc_redir('grid_subvettori_contratti_by_subvettore_id');
+        sc_redir('grid_subvettori_contratti_by_subvector_id');
     }
     return;
 }

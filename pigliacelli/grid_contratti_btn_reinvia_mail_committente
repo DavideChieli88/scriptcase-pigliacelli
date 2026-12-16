@@ -280,8 +280,8 @@ if ($stato !== 5) {
     );
     if (function_exists('sc_ajax_javascript')) {
         sc_ajax_javascript("try{nm_gp_submit('','','',false);}catch(e){location.reload();}");
-    } elseif (isset([contratti_return_app]) && trim((string)[contratti_return_app]) === 'grid_subvettori_contratti_by_subvettore_id') {
-        sc_redir('grid_subvettori_contratti_by_subvettore_id');
+    } elseif (isset([contratti_return_app]) && in_array(trim((string)[contratti_return_app]), array('grid_subvettori_contratti_by_subvector_id', 'grid_subvettori_contratti_by_subvettore_id'), true)) {
+        sc_redir('grid_subvettori_contratti_by_subvector_id');
     } else {
         sc_redir('grid_contratti');
     }

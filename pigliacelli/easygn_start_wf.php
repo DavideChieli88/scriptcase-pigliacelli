@@ -433,13 +433,13 @@ if (!empty($reinviaSoloMailSubvettore)) {
         exit;
     }
     $easygnReturnApp = 'grid_contratti';
-    if (isset([contratti_return_app]) && trim((string)[contratti_return_app]) === 'grid_subvettori_contratti_by_subvettore_id') {
-        $easygnReturnApp = 'grid_subvettori_contratti_by_subvettore_id';
+    if (isset([contratti_return_app]) && in_array(trim((string)[contratti_return_app]), array('grid_subvettori_contratti_by_subvector_id', 'grid_subvettori_contratti_by_subvettore_id'), true)) {
+        $easygnReturnApp = 'grid_subvettori_contratti_by_subvector_id';
     }
     $log('REUSE redirect ' . $easygnReturnApp);
     if (function_exists('sc_redir')) {
-        if ($easygnReturnApp === 'grid_subvettori_contratti_by_subvettore_id') {
-            sc_redir('grid_subvettori_contratti_by_subvettore_id');
+        if ($easygnReturnApp === 'grid_subvettori_contratti_by_subvector_id') {
+            sc_redir('grid_subvettori_contratti_by_subvector_id');
         } else {
             sc_redir('grid_contratti');
         }
@@ -1992,8 +1992,8 @@ if ($isSubvettoreMode) {
 }
 
 $easygnReturnApp = 'grid_contratti';
-if (isset([contratti_return_app]) && trim((string)[contratti_return_app]) === 'grid_subvettori_contratti_by_subvettore_id') {
-    $easygnReturnApp = 'grid_subvettori_contratti_by_subvettore_id';
+if (isset([contratti_return_app]) && in_array(trim((string)[contratti_return_app]), array('grid_subvettori_contratti_by_subvector_id', 'grid_subvettori_contratti_by_subvettore_id'), true)) {
+    $easygnReturnApp = 'grid_subvettori_contratti_by_subvector_id';
 }
 $log('redirect ' . $easygnReturnApp);
 if ($silent) {
@@ -2013,8 +2013,8 @@ if ($silent) {
     exit;
 }
 if (function_exists('sc_redir')) {
-    if ($easygnReturnApp === 'grid_subvettori_contratti_by_subvettore_id') {
-        sc_redir('grid_subvettori_contratti_by_subvettore_id');
+    if ($easygnReturnApp === 'grid_subvettori_contratti_by_subvector_id') {
+        sc_redir('grid_subvettori_contratti_by_subvector_id');
     } else {
         sc_redir('grid_contratti');
     }

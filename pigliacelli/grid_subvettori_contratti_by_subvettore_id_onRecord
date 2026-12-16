@@ -1,10 +1,12 @@
 /**
  * grid_subvettori_contratti_by_subvettore_id → onRecord
+ * App Scriptcase: grid_subvettori_contratti_by_subvector_id
+ * (by_subvettore_id non è una cartella dell'app: il redirect dà Not Found).
  * Stessa logica di grid_contratti: {id} è l'id contratto.
  * etichetta_contratto è colonna virtuale con Contenuto HTML attivo.
  */
 
-[contratti_return_app] = 'grid_subvettori_contratti_by_subvettore_id';
+[contratti_return_app] = 'grid_subvettori_contratti_by_subvector_id';
 
 $hasFile   = !empty({file}); // il file è stato caricato sul server
 $hasSigned = !empty({easygn_file_id}); // il pdf è stato generato da easygn

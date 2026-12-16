@@ -150,8 +150,8 @@ $ajax_fail = function ($msg) use (&$isAjaxCall, &$ajax_fail_msg) {
 
 $ajax_ok_msg = '';
 $magicLinkReturnApp = 'grid_contratti';
-if (isset([contratti_return_app]) && trim((string)[contratti_return_app]) === 'grid_subvettori_contratti_by_subvettore_id') {
-    $magicLinkReturnApp = 'grid_subvettori_contratti_by_subvettore_id';
+if (isset([contratti_return_app]) && in_array(trim((string)[contratti_return_app]), array('grid_subvettori_contratti_by_subvector_id', 'grid_subvettori_contratti_by_subvettore_id'), true)) {
+    $magicLinkReturnApp = 'grid_subvettori_contratti_by_subvector_id';
 }
 $ajax_ok = function ($msg) use (&$isAjaxCall, &$ajax_ok_msg, $magicLinkReturnApp) {
     $ajax_ok_msg = $msg;
@@ -160,8 +160,8 @@ $ajax_ok = function ($msg) use (&$isAjaxCall, &$ajax_ok_msg, $magicLinkReturnApp
         sc_ajax_message($ajax_ok_msg);
     } else {
         sc_alert($ajax_ok_msg);
-        if ($magicLinkReturnApp === 'grid_subvettori_contratti_by_subvettore_id') {
-            sc_redir('grid_subvettori_contratti_by_subvettore_id');
+        if ($magicLinkReturnApp === 'grid_subvettori_contratti_by_subvector_id') {
+            sc_redir('grid_subvettori_contratti_by_subvector_id');
         } else {
             sc_redir('grid_contratti');
         }
@@ -198,8 +198,8 @@ if ((int){rsMlStato[0][0]} > 2) {
         'MAGIC_LINK',
         'SKIP reinvio stato=' . (int){rsMlStato[0][0]} . ' contratto=' . (int)$contrattoId . ' → refresh grid'
     );
-    if ($magicLinkReturnApp === 'grid_subvettori_contratti_by_subvettore_id') {
-        sc_redir('grid_subvettori_contratti_by_subvettore_id');
+    if ($magicLinkReturnApp === 'grid_subvettori_contratti_by_subvector_id') {
+        sc_redir('grid_subvettori_contratti_by_subvector_id');
     } else {
         sc_redir('grid_contratti');
     }
