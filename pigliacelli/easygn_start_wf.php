@@ -432,12 +432,20 @@ if (!empty($reinviaSoloMailSubvettore)) {
         ), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         exit;
     }
-    $log('REUSE redirect grid_contratti');
+    $easygnReturnApp = 'grid_contratti';
+    if (isset([contratti_return_app]) && trim((string)[contratti_return_app]) === 'grid_subvettori_contratti_by_subvettore_id') {
+        $easygnReturnApp = 'grid_subvettori_contratti_by_subvettore_id';
+    }
+    $log('REUSE redirect ' . $easygnReturnApp);
     if (function_exists('sc_redir')) {
-        sc_redir('grid_contratti');
+        if ($easygnReturnApp === 'grid_subvettori_contratti_by_subvettore_id') {
+            sc_redir('grid_subvettori_contratti_by_subvettore_id');
+        } else {
+            sc_redir('grid_contratti');
+        }
     }
     if (!headers_sent()) {
-        header('Location: ../grid_contratti/');
+        header('Location: ../' . $easygnReturnApp . '/');
     }
     exit;
 }
@@ -1983,7 +1991,11 @@ if ($isSubvettoreMode) {
     exit;
 }
 
-$log('redirect grid_contratti');
+$easygnReturnApp = 'grid_contratti';
+if (isset([contratti_return_app]) && trim((string)[contratti_return_app]) === 'grid_subvettori_contratti_by_subvettore_id') {
+    $easygnReturnApp = 'grid_subvettori_contratti_by_subvettore_id';
+}
+$log('redirect ' . $easygnReturnApp);
 if ($silent) {
     while (ob_get_level() > 0) {
         ob_end_clean();
@@ -2001,10 +2013,14 @@ if ($silent) {
     exit;
 }
 if (function_exists('sc_redir')) {
-    sc_redir('grid_contratti');
+    if ($easygnReturnApp === 'grid_subvettori_contratti_by_subvettore_id') {
+        sc_redir('grid_subvettori_contratti_by_subvettore_id');
+    } else {
+        sc_redir('grid_contratti');
+    }
 }
 if (!headers_sent()) {
-    header('Location: ../grid_contratti/');
+    header('Location: ../' . $easygnReturnApp . '/');
 }
 exit;
 

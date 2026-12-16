@@ -6,6 +6,7 @@
  * Tipo: Action Bar → Ajax (non Link, non PHP toolbar).
  * Invia/reinvia al committente il link già in contratti.easygn_sign_link.
  * Stesso testo mail per primo invio e reinvio.
+ * Se sec_settings.smtp_api_pec è valorizzato, esce da quel profilo API. Vuoto = SMTP custom.
  * Non riavvia EasyGN. Visibile solo con stato 5 (In attesa della firma committente).
  *
  * Setup SC:
@@ -74,7 +75,7 @@ if (!function_exists('gcc_smtp_config')) {
         }
         $smtpApi = isset($_SESSION['sett_smtp_api']) ? (string)$_SESSION['sett_smtp_api'] : '';
         if ($smtpApi === 'custom') {
-            return array(
+            $cfg = array(
                 'settings' => array(
                     'gateway'       => 'smtp',
                     'smtp_server'   => (string)($_SESSION['sett_smtp_server'] ?? ''),
@@ -86,8 +87,14 @@ if (!function_exists('gcc_smtp_config')) {
                     'from_name'     => (string)($_SESSION['sett_smtp_from_name'] ?? ''),
                 ),
             );
+        } else {
+            $cfg = array('profile' => $smtpApi);
         }
-        return array('profile' => $smtpApi);
+        $pecProfile = isset($_SESSION['sett_smtp_api_pec']) ? trim((string)$_SESSION['sett_smtp_api_pec']) : '';
+        if ($pecProfile !== '') {
+            return array('profile' => $pecProfile);
+        }
+        return $cfg;
     }
 }
 
@@ -273,6 +280,8 @@ if ($stato !== 5) {
     );
     if (function_exists('sc_ajax_javascript')) {
         sc_ajax_javascript("try{nm_gp_submit('','','',false);}catch(e){location.reload();}");
+    } elseif (isset([contratti_return_app]) && trim((string)[contratti_return_app]) === 'grid_subvettori_contratti_by_subvettore_id') {
+        sc_redir('grid_subvettori_contratti_by_subvettore_id');
     } else {
         sc_redir('grid_contratti');
     }
@@ -336,8 +345,12 @@ $testo = $nome . ",\n\n"
     . "Link di firma:\n" . $link . "\n\n"
     . "Messaggio automatico — non rispondere.";
 
+$gccSmtp = gcc_smtp_config();
+$gccPec = isset($_SESSION['sett_smtp_api_pec']) ? trim((string)$_SESSION['sett_smtp_api_pec']) : '';
+$gccSmtpLog = $gccPec !== '' ? ('pec:' . $gccPec) : 'custom';
+
 try {
-    sc_send_mail_api(array_merge(gcc_smtp_config(), array(
+    sc_send_mail_api(array_merge($gccSmtp, array(
         'message' => array(
             'html'    => gcc_mail_html($nome, $link, $ragioneSociale, $docLabel),
             'text'    => $testo,
@@ -346,7 +359,7 @@ try {
         ),
     )));
 } catch (Throwable $e) {
-    sc_log_add('MAIL_COMM', 'reinvio FAIL contratto=' . $contrattoId . ' to=' . $to . ' ' . $e->getMessage());
+    sc_log_add('MAIL_COMM', 'reinvio FAIL contratto=' . $contrattoId . ' to=' . $to . ' smtp=' . $gccSmtpLog . ' ' . $e->getMessage());
     sc_ajax_message('Invio mail non riuscito. Riprovare più tardi.');
     return;
 }
@@ -364,5 +377,5 @@ if ($json !== false) {
     ", 'pigliacelli');
 }
 
-sc_log_add('MAIL_COMM', 'reinvio OK contratto=' . $contrattoId . ' to=' . $to);
+sc_log_add('MAIL_COMM', 'reinvio OK contratto=' . $contrattoId . ' to=' . $to . ' smtp=' . $gccSmtpLog);
 sc_ajax_message('Mail di firma reinviata a ' . $to . '.');

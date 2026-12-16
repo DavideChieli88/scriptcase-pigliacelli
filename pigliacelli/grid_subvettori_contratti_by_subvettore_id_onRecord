@@ -4,6 +4,8 @@
  * etichetta_contratto è colonna virtuale con Contenuto HTML attivo.
  */
 
+[contratti_return_app] = 'grid_subvettori_contratti_by_subvettore_id';
+
 $hasFile   = !empty({file}); // il file è stato caricato sul server
 $hasSigned = !empty({easygn_file_id}); // il pdf è stato generato da easygn
 $stato     = (int){stato_contratto_id};

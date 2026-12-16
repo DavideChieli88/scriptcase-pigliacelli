@@ -67,8 +67,12 @@ if ($subvettoreId <= 0) {
 }
 
 if ($statoId > 2) {
-    // Stesso stale di send_magic_link
-    sc_redir('grid_contratti');
+    // Stesso stale di send_magic_link: torna alla grid da cui è partito il click.
+    if (isset([contratti_return_app]) && trim((string)[contratti_return_app]) === 'grid_subvettori_contratti_by_subvettore_id') {
+        sc_redir('grid_subvettori_contratti_by_subvettore_id');
+    } else {
+        sc_redir('grid_contratti');
+    }
     return;
 }
 

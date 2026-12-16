@@ -79,7 +79,7 @@ if ($tipoContrattoId <= 0) {
 }
 
 // Grid stale: DB già oltre 3/4 (es. stato 5) ma la riga mostra ancora il btn.
-// Come send_magic_link: niente fail bloccante → refresh grid_contratti.
+// Niente fail bloccante: refresh della grid da cui è partito il click.
 if (!in_array($statoAttualeId, $statiAmmessiIds, true)) {
     sc_log_add(
         'START_FIRMA_REVIEW',
@@ -94,7 +94,11 @@ if (!in_array($statoAttualeId, $statiAmmessiIds, true)) {
             . '. Aggiornamento lista contratti.'
         );
     }
-    sc_redir('grid_contratti');
+    if (isset([contratti_return_app]) && trim((string)[contratti_return_app]) === 'grid_subvettori_contratti_by_subvettore_id') {
+        sc_redir('grid_subvettori_contratti_by_subvettore_id');
+    } else {
+        sc_redir('grid_contratti');
+    }
     exit;
 }
 

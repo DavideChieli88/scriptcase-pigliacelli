@@ -1,3 +1,5 @@
+[contratti_return_app] = 'grid_contratti';
+
 $hasFile   = !empty({file}); // il file è stato caricato sul server
 $hasSigned = !empty({easygn_file_id}); // il pdf è stato generato da easygn
 $stato     = (int){stato_contratto_id};

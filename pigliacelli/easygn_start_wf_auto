@@ -1837,12 +1837,20 @@ if ($isSubvettoreMode) {
     exit;
 }
 
-$log('redirect grid_contratti');
+$easygnReturnApp = 'grid_contratti';
+if (isset([contratti_return_app]) && trim((string)[contratti_return_app]) === 'grid_subvettori_contratti_by_subvettore_id') {
+    $easygnReturnApp = 'grid_subvettori_contratti_by_subvettore_id';
+}
+$log('redirect ' . $easygnReturnApp);
 if (function_exists('sc_redir')) {
-    sc_redir('grid_contratti');
+    if ($easygnReturnApp === 'grid_subvettori_contratti_by_subvettore_id') {
+        sc_redir('grid_subvettori_contratti_by_subvettore_id');
+    } else {
+        sc_redir('grid_contratti');
+    }
 }
 if (!headers_sent()) {
-    header('Location: ../grid_contratti/');
+    header('Location: ../' . $easygnReturnApp . '/');
 }
 exit;
 

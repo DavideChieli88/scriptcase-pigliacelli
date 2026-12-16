@@ -19,6 +19,8 @@
  *   magic_link_ttl_days  (opzionale, default 30)
  *   magic_link_mail_subject (opzionale)
  *   mail_base_url — es. https://uat.workspace.pigliacelli.it (no /app_menu)
+ *   smtp_api_pec — nome profilo API Scriptcase (Tools > API). Se valorizzato,
+ *     solo questa mail (PEC subvettore) esce da quel profilo. Vuoto = SMTP custom.
  */
 
 if (!function_exists('send_magic_link_email_valida')) {
@@ -147,14 +149,22 @@ $ajax_fail = function ($msg) use (&$isAjaxCall, &$ajax_fail_msg) {
 };
 
 $ajax_ok_msg = '';
-$ajax_ok = function ($msg) use (&$isAjaxCall, &$ajax_ok_msg) {
+$magicLinkReturnApp = 'grid_contratti';
+if (isset([contratti_return_app]) && trim((string)[contratti_return_app]) === 'grid_subvettori_contratti_by_subvettore_id') {
+    $magicLinkReturnApp = 'grid_subvettori_contratti_by_subvettore_id';
+}
+$ajax_ok = function ($msg) use (&$isAjaxCall, &$ajax_ok_msg, $magicLinkReturnApp) {
     $ajax_ok_msg = $msg;
     sc_log_add('MAGIC_LINK', 'OK: ' . $ajax_ok_msg);
     if ($isAjaxCall) {
         sc_ajax_message($ajax_ok_msg);
     } else {
         sc_alert($ajax_ok_msg);
-        sc_redir('grid_contratti');
+        if ($magicLinkReturnApp === 'grid_subvettori_contratti_by_subvettore_id') {
+            sc_redir('grid_subvettori_contratti_by_subvettore_id');
+        } else {
+            sc_redir('grid_contratti');
+        }
     }
     exit;
 };
@@ -188,7 +198,11 @@ if ((int){rsMlStato[0][0]} > 2) {
         'MAGIC_LINK',
         'SKIP reinvio stato=' . (int){rsMlStato[0][0]} . ' contratto=' . (int)$contrattoId . ' → refresh grid'
     );
-    sc_redir('grid_contratti');
+    if ($magicLinkReturnApp === 'grid_subvettori_contratti_by_subvettore_id') {
+        sc_redir('grid_subvettori_contratti_by_subvettore_id');
+    } else {
+        sc_redir('grid_contratti');
+    }
     exit;
 }
 
@@ -332,6 +346,11 @@ if (isset($_SESSION['sett_smtp_api']) && $_SESSION['sett_smtp_api'] === 'custom'
     $sett_smtp = array('profile' => isset($_SESSION['sett_smtp_api']) ? $_SESSION['sett_smtp_api'] : '');
 }
 
+$pecProfile = isset($_SESSION['sett_smtp_api_pec']) ? trim((string)$_SESSION['sett_smtp_api_pec']) : '';
+if ($pecProfile !== '') {
+    $sett_smtp = array('profile' => $pecProfile);
+}
+
 if (!function_exists('sc_send_mail_api')) {
     $ajax_fail('Invio email non disponibile (sc_send_mail_api).');
 }
@@ -374,7 +393,8 @@ $mailLogoLog = (strpos($mailLogoUrl, 'data:image/') === 0)
     ? 'embed bytes=' . (strlen($mailLogoUrl) - 22)
     : 'url src=[' . $mailLogoUrl . ']';
 sc_log_add('MAGIC_LINK', 'mail_logo ' . $mailLogoLog . ' mail_base_url=[' . $mailBase . '] to=' . $toEmail
-    . ' tipo=' . (int)$tipoContrattoMail . ' directSign=' . ($directSignMail ? '1' : '0'));
+    . ' tipo=' . (int)$tipoContrattoMail . ' directSign=' . ($directSignMail ? '1' : '0')
+    . ' smtp=' . ($pecProfile !== '' ? ('pec:' . $pecProfile) : 'custom'));
 
 $mailInner = '<p style="margin:0 0 16px;">' . $safeNome . ',</p>'
     . $mailInnerLead

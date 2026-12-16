@@ -1,15 +1,24 @@
 // Scriptcase blank app: web_hook_simulate_check_new_trips
 //
-// Simula check_new_trips_nuovo_contratto_basevettori_v2 SENZA SGA.
+// Simula check_new_trips_fast SENZA SGA (il job in produzione).
 // Non crea il subvettore e non crea utenze: codice_sga deve gia essere in anagrafica.
 // Non aggiorna sync_date. Nessuna mail. Stato "Da inviare al subvettore".
 // Wizard non completo: le tratte del payload non si importano.
-// Alla chiamata successiva, se wizard_complete = 1 e il subvettore non ha nessuna tratta,
-// le tratte valide del payload vanno su un solo tipo 1.
-// Se ha gia tratte (anche legacy): tipo 2 tratta nuova, tipo 3 tariffa cambiata. Mai un tipo 1.
+// Tipo 1 solo se wizard_complete = 1, nessuna tratta e nessun contratto tipo 1:
+// le tratte valide del JSON diventano il quadro, nella stessa chiamata.
+// Niente storico ANNO >= 2024: i viaggi non presenti nel JSON restano fuori.
+// Se ha gia tratte oppure un tipo 1: tipo 2 tratta nuova, tipo 3 se cambiano
+// importo, extra o totale. Non nasce un altro tipo 1.
+// tariffa_cliente si salva e non entra nell'hash: da sola non apre un tipo 3.
+//
+// Dopo la creazione il flusso pubblicato e':
+//   grid_contratti (send_magic_link_to_subvector)
+//   → form_contratto_html_preinvio → PDF → blank_posiziona_firme_pdf → send_magic_link
+// La risposta contiene l'URL di form_contratto_html_preinvio.
 //
 // POST JSON: subvettore.codice_sga + tratte[] (carico, scarico, importo_unitario,
-// partenza_data_ora, tariffa_sigla, extra_totale, merce, caricatore, proprietario_merce).
+// partenza_data_ora, tariffa_sigla, extra_totale, tariffa_cliente, merce,
+// caricatore, proprietario_merce).
 // tipo_contratto_id nel JSON viene ignorato: lo decide la stessa regola del job.
 //
 // NB: helper definiti come CLOSURE (le function nominate non sono affidabili
@@ -144,6 +153,36 @@ $wh_testo_sql = function ($v) use ($wh_sql_quote) {
         return 'NULL';
     }
     return $wh_sql_quote($v);
+};
+
+$wh_aggiorna_allegato = function ($tratta_id, $merce, $caricatore, $proprietario) use ($wh_sql_num, $wh_testo_sql) {
+    $set = array();
+    if ($merce !== null && trim((string)$merce) !== '') {
+        $set[] = 'merce = ' . $wh_testo_sql($merce);
+    }
+    if ($caricatore !== null && trim((string)$caricatore) !== '') {
+        $set[] = 'caricatore = ' . $wh_testo_sql($caricatore);
+    }
+    if ($proprietario !== null && trim((string)$proprietario) !== '') {
+        $set[] = 'proprietario_merce = ' . $wh_testo_sql($proprietario);
+    }
+    if (count($set) === 0) {
+        return;
+    }
+    sc_exec_sql(
+        'UPDATE tratte SET ' . implode(', ', $set) . ' WHERE id = ' . $wh_sql_num($tratta_id),
+        'pigliacelli'
+    );
+};
+
+$wh_salva_tariffa_cliente = function ($tratta_id, $tariffa_cliente) use ($wh_sql_num) {
+    if ($tariffa_cliente === null || (int)$tratta_id <= 0) {
+        return;
+    }
+    sc_exec_sql(
+        'UPDATE tratte SET tariffa_cliente = ' . $wh_sql_num($tariffa_cliente) . ' WHERE id = ' . $wh_sql_num($tratta_id),
+        'pigliacelli'
+    );
 };
 
 $wh_crea_bozza = function ($tipo, $intestatario, $subvettore_id, array $righe) use ($wh_sql_quote, $wh_sql_num) {
@@ -366,6 +405,16 @@ sc_lookup(rsHaTratte, "
 ", "pigliacelli");
 $ha_tratte = !empty({rsHaTratte});
 
+sc_lookup(rsHaTipo1, "
+    SELECT c.id
+    FROM contratti c
+    INNER JOIN subvettori_contratti sc ON sc.contratto_id = c.id
+    WHERE sc.subvettore_id = " . $wh_sql_num($subvettore_id) . "
+      AND c.tipo_contratto_id = 1
+    LIMIT 1
+", "pigliacelli");
+$ha_tipo1 = !empty({rsHaTipo1});
+
 if ($wizard_complete !== 1) {
     sc_log_add(
         'WEBHOOK_SIM',
@@ -407,6 +456,10 @@ foreach ($tratte_in as $idx => $tr) {
     $merce            = $wh_valore($tr, 'merce');
     $caricatore       = $wh_valore($tr, 'caricatore');
     $proprietario_merce = $wh_valore($tr, 'proprietario_merce');
+    $tariffa_cliente  = null;
+    if (array_key_exists('tariffa_cliente', $tr) && $tr['tariffa_cliente'] !== null && trim((string)$tr['tariffa_cliente']) !== '' && is_numeric($tr['tariffa_cliente'])) {
+        $tariffa_cliente = round((float)$tr['tariffa_cliente'], 2);
+    }
 
     if ($carico_str === '' && $scarico_str === '') {
         continue;
@@ -456,6 +509,8 @@ foreach ($tratte_in as $idx => $tr) {
         $tratta_id = (int){rsHash[0][0]};
         $verHash = {rsHash[0][1]};
         $tratta_version = ($verHash === null || $verHash === '') ? 1 : (int)$verHash;
+        $wh_aggiorna_allegato($tratta_id, $merce, $caricatore, $proprietario_merce);
+        $wh_salva_tariffa_cliente($tratta_id, $tariffa_cliente);
     } else {
         // Stesso carico/scarico ma importo diverso: hash diverso → UPDATE (come check_new_trips).
         sc_lookup(rsExist, "
@@ -481,6 +536,8 @@ foreach ($tratte_in as $idx => $tr) {
             $extra_esistente   = (float){rsExist[0][2]};
             $totale_esistente  = (float){rsExist[0][3]};
             $version_esistente = {rsExist[0][4]};
+            $wh_aggiorna_allegato($tratta_id, $merce, $caricatore, $proprietario_merce);
+            $wh_salva_tariffa_cliente($tratta_id, $tariffa_cliente);
 
             $has_modifica_tratta = (
                 abs($importo_esistente - (float)$importo_unitario) > 0.0001 ||
@@ -520,13 +577,14 @@ foreach ($tratte_in as $idx => $tr) {
         } else {
             sc_exec_sql("
                 INSERT INTO tratte
-                  (subvettore_id, merce, caricatore, proprietario_merce, tipo_tariffa_id, tariffa, extra, totale, hash, version)
+                  (subvettore_id, merce, caricatore, proprietario_merce, tipo_tariffa_id, tariffa, extra, totale, tariffa_cliente, hash, version, legacy)
                 VALUES
                   (" . $wh_sql_num($subvettore_id) . ",
                    " . $wh_testo_sql($merce) . ", " . $wh_testo_sql($caricatore) . ", " . $wh_testo_sql($proprietario_merce) . ",
                    " . $tipo_tariffa_sql . ",
                    " . $wh_sql_num($importo_unitario) . ", " . $wh_sql_num($extra_totale) . ", " . $wh_sql_num($totale) . ",
-                   " . $wh_sql_quote($hash) . ", 1)
+                   " . $wh_sql_num($tariffa_cliente) . ",
+                   " . $wh_sql_quote($hash) . ", 1, 0)
                 ON DUPLICATE KEY UPDATE id = LAST_INSERT_ID(id)
             ", "pigliacelli");
 
@@ -602,7 +660,7 @@ if (count($tratte_create) === 0) {
 $contratti_creati = array();
 $motivo = '';
 
-if (!$ha_tratte) {
+if (!$ha_tratte && !$ha_tipo1) {
     $righe_quadro = $wh_righe_tratte($subvettore_id, $ids_nuove);
     $cid = $wh_crea_bozza(1, $intestatario, $subvettore_id, $righe_quadro);
     if ($cid > 0) {
@@ -613,7 +671,7 @@ if (!$ha_tratte) {
         );
         sc_log_add(
             'WEBHOOK_SIM',
-            'tipo=1 backfill subvettore=' . $subvettore_id .
+            'tipo=1 in-run subvettore=' . $subvettore_id .
             ' contratto=' . $cid .
             ' tratte=' . count($righe_quadro)
         );
@@ -655,24 +713,21 @@ if (count($contratti_creati) > 0) {
 sc_lookup(rsBase, "SELECT set_value FROM sec_settings WHERE set_name = 'mail_base_url' LIMIT 1", "pigliacelli");
 $baseUrl = empty({rsBase[0][0]}) ? '' : rtrim((string){rsBase[0][0]}, '/');
 $test_urls = array();
-if ($baseUrl !== '' && $contratto_id > 0) {
-    $test_urls = array(
-        'finalize' => $baseUrl . '/finalize_contract_subvector/?contrattoId=' . $contratto_id
-            . '&subvettoreId=' . $subvettore_id
-            . '&tipoContrattoId=' . $tipo_contratto_id,
-        'easygn_diretto' => $baseUrl . '/easygn_start_wf_auto/?contrattoId=' . $contratto_id
-            . '&subvettoreId=' . $subvettore_id
-            . '&tipo_contratto_id=' . $tipo_contratto_id
-            . '&tipoContrattoId=' . $tipo_contratto_id
-            . '&mode=subvettore&wf_mode=subvettore',
-        'send_magic_link_credenziali' => $baseUrl . '/send_magic_link_credenziali/?contrattoId=' . $contratto_id
-            . '&subvettoreId=' . $subvettore_id,
-    );
+if ($baseUrl !== '' && count($contratti_creati) > 0) {
+    foreach ($contratti_creati as $creato) {
+        $cidUrl = (int)$creato['contratto_id'];
+        $test_urls[] = array(
+            'contratto_id' => $cidUrl,
+            'tipo_contratto_id' => (int)$creato['tipo_contratto_id'],
+            'form_contratto_html_preinvio' => $baseUrl . '/form_contratto_html_preinvio/?id=' . $cidUrl,
+        );
+    }
 }
 
 sc_log_add('WEBHOOK_SIM', 'Completato subvettore=' . $subvettore_id
     . ' wizard=' . $wizard_complete
     . ' ha_tratte=' . ($ha_tratte ? '1' : '0')
+    . ' ha_tipo1=' . ($ha_tipo1 ? '1' : '0')
     . ' contratti=' . count($contratti_creati)
     . ' motivo=' . $motivo);
 

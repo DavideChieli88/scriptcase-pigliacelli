@@ -1,0 +1,31 @@
+{
+  "subvettore": {
+    "codice_sga": "99012"
+  },
+  "tratte": [
+    {
+      "carico": "TRIESTE",
+      "scarico": "VENEZIA",
+      "importo_unitario": 150,
+      "extra_totale": 12,
+      "tariffa_cliente": 210,
+      "tariffa_sigla": "G",
+      "partenza_data_ora": "2026-12-16 09:00:00",
+      "merce": "MERCE TEST PIGLIACELLI",
+      "caricatore": "TEST CARICATORE PIGLIACELLI",
+      "proprietario_merce": "TEST PIGLIACELLI CLIENTE"
+    },
+    {
+      "carico": "PERUGIA",
+      "scarico": "SIENA",
+      "importo_unitario": 175,
+      "extra_totale": 8,
+      "tariffa_cliente": 240,
+      "tariffa_sigla": "G",
+      "partenza_data_ora": "2026-12-16 11:30:00",
+      "merce": "MERCE TEST PIGLIACELLI",
+      "caricatore": "TEST CARICATORE PIGLIACELLI",
+      "proprietario_merce": "TEST PIGLIACELLI CLIENTE"
+    }
+  ]
+}

@@ -85,13 +85,15 @@ Tabelle chiave: `subvettori`, `contratti`, `subvettori_contratti`, `tratte`, `co
 
 ### Contratto SGA → firma
 ```
-check_new_trips_*_basevettori → contratti tipo 1/2/3
-  → send_magic_link[_credenziali] (PEC)
+check_new_trips_fast → contratti tipo 1/2/3 (stato Da inviare; tipo 1 = viaggi della finestra, niente storico 2024)
+  UAT senza SGA: webhook_simulate_check_new_trips (stesse regole di check_new_trips_fast)
+  → grid_contratti send_magic_link_to_subvector → form_contratto_html_preinvio → PDF → blank_posiziona_firme_pdf
+  → send_magic_link (PEC subvettore se smtp_api_pec è valorizzato)
   → form magic_link_review → Compilato
   → finalize / start_contract_sign_after_review
   → PDF + easygn_start_wf (mail solo subvettore)
-  → web_hook_firma member done subv → Attesa firma committente + mail auto link a Marcello
-  → sollecito opzionale: grid_contratti resend_committente_sign_link
+  → web_hook_firma member done subv → Attesa firma committente + mail auto link al committente (smtp_api_pec se valorizzato)
+  → sollecito opzionale: grid_contratti resend_committente_sign_link (stesso profilo PEC)
   → web_hook_firma procedure done → Completato
 ```
 Stati tipici: Da inviare → Inviato → Compilato → Attesa firma sub → Attesa firma committente → Completato | Rifiutato.
@@ -166,4 +168,4 @@ Rif. ufficiali: [Events](https://www.scriptcase.net/docs/en_us/v9/manual/06-appl
 
 Quando chiudi un task rilevante: aggiorna la sezione interessata + data in coda. Non duplicare interi briefing: linka il file fonte.
 
-*Ultimo aggiornamento: 2026-12-14. Step 6: manuale `visione`, gli altri verdi `firma`; stati 4/6 e 5/7. `manuale_vettore`, se la modalità è visione, salva lo stato 6: prima rimetteva 2. La griglia step 6 riallinea a 6 un manuale già visionato rimasto Caricato. Mail e rinnovo scadenza includono lo stato 7. Rinnovo dichiarazione in `send_doc_expiry_alerts`: il documento della bozza anno+1 ha `data_scadenza` = scadenza della firmata + 1 anno; il PDF no, lo scrive `dichiarazioni_pdf` alla firma. `tipi_documento.scadenza_prefissata` è GG-MM (`30-12`): la migration scrive `30-04` e `31-01` sulle ricevute e rimette in giorno-mese un valore salvato al contrario. * Blank documenti: Salva e invia torna su `grid_documenti`. Campanella documenti: link alla grid operatori o subvettore. * Step 6: se `tipi_documento.template_pdf` è valorizzato, manuale e placeholder usano quel PDF e le firme del tipo. * Su `form_documenti_visionare_firmare` la firma si salva senza mail; Salva e invia parte solo con i riquadri. Mail Marcoccia: Allegato L in coda alle dichiarazioni (`mail_marcoccia_dichiarazioni_2026-12-09.md`); risposta 16:17, medico = nome e cognome, qualità = Rappresentante Legale. Da aggiungere in `dichiarazioni_pdf`. Il link portale si rimanda a parte.*
+*Ultimo aggiornamento: 2026-12-16. Uno stato già superato sui pulsanti aperti da `grid_subvettori_contratti_by_subvettore_id` torna su quella grid (`[contratti_return_app]`), non su `grid_contratti`. In produzione i contratti li crea `check_new_trips_fast`: tipo 1 solo se non ci sono tratte né un quadro, con i viaggi della finestra; tipo 2 e 3 se le tratte o il tipo 1 ci sono già. `webhook_simulate_check_new_trips` usa la stessa regola. La risposta punta a `form_contratto_html_preinvio`. * 2026-12-15. `smtp_api_pec` (profilo API Scriptcase, prova `ionos_pec_test`) vale solo per tre invii: `send_magic_link` alla PEC del subvettore, `web_hook_firma` `webhook_send_sign_link_email` (link di firma al committente) e i due pulsanti `resend_committente_sign_link`. Vuoto = SMTP custom. «Contratto completato», credenziali e avvisi operatori restano su `smtp_api` custom. * 2026-12-14. Step 6: manuale `visione`, gli altri verdi `firma`; stati 4/6 e 5/7. `manuale_vettore`, se la modalità è visione, salva lo stato 6: prima rimetteva 2. La griglia step 6 riallinea a 6 un manuale già visionato rimasto Caricato. Mail e rinnovo scadenza includono lo stato 7. Rinnovo dichiarazione in `send_doc_expiry_alerts`: il documento della bozza anno+1 ha `data_scadenza` = scadenza della firmata + 1 anno; il PDF no, lo scrive `dichiarazioni_pdf` alla firma. `tipi_documento.scadenza_prefissata` è GG-MM (`30-12`): la migration scrive `30-04` e `31-01` sulle ricevute e rimette in giorno-mese un valore salvato al contrario. * Blank documenti: Salva e invia torna su `grid_documenti`. Campanella documenti: link alla grid operatori o subvettore. * Step 6: se `tipi_documento.template_pdf` è valorizzato, manuale e placeholder usano quel PDF e le firme del tipo. * Su `form_documenti_visionare_firmare` la firma si salva senza mail; Salva e invia parte solo con i riquadri. Mail Marcoccia: Allegato L in coda alle dichiarazioni (`mail_marcoccia_dichiarazioni_2026-12-09.md`); risposta 16:17, medico = nome e cognome, qualità = Rappresentante Legale. Da aggiungere in `dichiarazioni_pdf`. Il link portale si rimanda a parte.*
